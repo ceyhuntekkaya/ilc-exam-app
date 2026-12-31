@@ -10,5 +10,8 @@ instituteId: string;
 academicYearId: string;
 examVersionId: string;
 branchId: string;
+thresholdPercent: number;
+minEvidence: number;
+applicationId?: string;
 locale?: string;
 };

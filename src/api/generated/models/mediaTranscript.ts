@@ -10,4 +10,7 @@ export interface MediaTranscript {
   transcript?: string;
   status?: string;
   error?: string;
+  durationMs?: number;
+  overLimit?: boolean;
+  edited?: boolean;
 }

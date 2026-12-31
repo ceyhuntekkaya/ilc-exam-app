@@ -811,6 +811,102 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getRemoveSectionMutationOptions(options), queryClient);
     }
+    export type reorderSubSectionsResponse200 = {
+  data: ExamDetailDto
+  status: 200
+}
+
+export type reorderSubSectionsResponseSuccess = (reorderSubSectionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type reorderSubSectionsResponse = (reorderSubSectionsResponseSuccess)
+
+export const getReorderSubSectionsUrl = (id: string,
+    sectionId: string,) => {
+
+
+
+
+  return `/authoring/exams/${id}/sections/${sectionId}/sub-sections/reorder`
+}
+
+export const reorderSubSections = async (id: string,
+    sectionId: string,
+    reorderRequest: ReorderRequest, options?: Parameters<typeof customInstance>[1]): Promise<reorderSubSectionsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customInstance<reorderSubSectionsResponse>(getReorderSubSectionsUrl(id,sectionId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reorderRequest)
+  }
+);}
+
+
+
+
+
+export const getReorderSubSectionsMutationKey = () => ['reorderSubSections'] as const;
+
+export const getReorderSubSectionsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderSubSections>>, TError,ReorderSubSectionsMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof reorderSubSections>>, TError,ReorderSubSectionsMutationVariables, TContext> => {
+
+const mutationKey = getReorderSubSectionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderSubSections>>, ReorderSubSectionsMutationVariables> = (props) => {
+          const {id,sectionId,data} = props ?? {};
+
+          return  reorderSubSections(id,sectionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReorderSubSectionsMutationResult = NonNullable<Awaited<ReturnType<typeof reorderSubSections>>>
+    export type ReorderSubSectionsMutationBody = BodyType<ReorderRequest>
+    export type ReorderSubSectionsMutationError = ErrorType<unknown>
+    export type ReorderSubSectionsMutationVariables = {id: string;sectionId: string;data: BodyType<ReorderRequest>}
+
+    export const useReorderSubSections = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderSubSections>>, TError,ReorderSubSectionsMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reorderSubSections>>,
+        TError,
+        ReorderSubSectionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReorderSubSectionsMutationOptions(options), queryClient);
+    }
     export type reorderSectionsResponse200 = {
   data: ExamDetailDto
   status: 200

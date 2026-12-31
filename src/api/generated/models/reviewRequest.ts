@@ -4,6 +4,7 @@
  * OpenAPI definition
  * OpenAPI spec version: v0
  */
+import type { Choice } from './choice';
 import type { ReviewRequestRubric } from './reviewRequestRubric';
 
 export interface ReviewRequest {
@@ -11,4 +12,5 @@ export interface ReviewRequest {
   rubric?: ReviewRequestRubric;
   feedback?: string;
   rationale?: string;
+  criteria?: Choice[];
 }

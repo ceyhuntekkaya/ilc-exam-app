@@ -9,6 +9,7 @@ import type { HumanQueueItemEscapeReason } from './humanQueueItemEscapeReason';
 import type { HumanQueueItemModelSource } from './humanQueueItemModelSource';
 import type { HumanQueueItemScoreSource } from './humanQueueItemScoreSource';
 import type { MediaTranscript } from './mediaTranscript';
+import type { RubricPanel } from './rubricPanel';
 
 export interface HumanQueueItem {
   answerId?: string;
@@ -29,4 +30,5 @@ export interface HumanQueueItem {
   transcripts?: MediaTranscript[];
   feedback?: string;
   rationale?: string;
+  rubricPanel?: RubricPanel;
 }

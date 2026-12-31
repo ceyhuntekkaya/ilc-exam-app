@@ -6,6 +6,7 @@
  */
 import type { AnswerEvaluationEscapeReason } from './answerEvaluationEscapeReason';
 import type { AnswerEvaluationModelSource } from './answerEvaluationModelSource';
+import type { AnswerEvaluationRawOutput } from './answerEvaluationRawOutput';
 import type { AnswerEvaluationRubricJson } from './answerEvaluationRubricJson';
 import type { AnswerEvaluationSource } from './answerEvaluationSource';
 
@@ -18,6 +19,7 @@ export interface AnswerEvaluation {
   feedback?: string;
   rationale?: string;
   modelVersion?: string;
+  rawOutput?: AnswerEvaluationRawOutput;
   finalScore?: number;
   dichotomous?: number;
   reviewedBy?: string;

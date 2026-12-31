@@ -59,6 +59,7 @@ import type {
   PageResponseCompanySummary,
   PatchSubscriptionRequest,
   PrerequisiteTextRequest,
+  QuestionContent,
   QueueItem,
   Report,
   RequestPreview,
@@ -75,6 +76,7 @@ import type {
   SubscriptionSummary,
   TemporaryPasswordResponse,
   TextResult,
+  TranscriptTextRequest,
   TransferEnrollmentRequest,
   UpdateAcademicYearRequest,
   UpdateBranchRequest,
@@ -503,6 +505,187 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSaveAiPromptMutationOptions(options), queryClient);
+    }
+    export type editAnswerTranscriptResponse200 = {
+  data: MediaTranscript
+  status: 200
+}
+
+export type editAnswerTranscriptResponseSuccess = (editAnswerTranscriptResponse200) & {
+  headers: Headers;
+};
+;
+
+export type editAnswerTranscriptResponse = (editAnswerTranscriptResponseSuccess)
+
+export const getEditAnswerTranscriptUrl = (id: string,
+    applicationId: string,
+    mediaId: string,) => {
+
+
+
+
+  return `/companies/${id}/applications/${applicationId}/media/${mediaId}/transcript`
+}
+
+export const editAnswerTranscript = async (id: string,
+    applicationId: string,
+    mediaId: string,
+    transcriptTextRequest: TranscriptTextRequest, options?: Parameters<typeof customInstance>[1]): Promise<editAnswerTranscriptResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customInstance<editAnswerTranscriptResponse>(getEditAnswerTranscriptUrl(id,applicationId,mediaId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(transcriptTextRequest)
+  }
+);}
+
+
+
+
+
+export const getEditAnswerTranscriptMutationKey = () => ['editAnswerTranscript'] as const;
+
+export const getEditAnswerTranscriptMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editAnswerTranscript>>, TError,EditAnswerTranscriptMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof editAnswerTranscript>>, TError,EditAnswerTranscriptMutationVariables, TContext> => {
+
+const mutationKey = getEditAnswerTranscriptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof editAnswerTranscript>>, EditAnswerTranscriptMutationVariables> = (props) => {
+          const {id,applicationId,mediaId,data} = props ?? {};
+
+          return  editAnswerTranscript(id,applicationId,mediaId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EditAnswerTranscriptMutationResult = NonNullable<Awaited<ReturnType<typeof editAnswerTranscript>>>
+    export type EditAnswerTranscriptMutationBody = BodyType<TranscriptTextRequest>
+    export type EditAnswerTranscriptMutationError = ErrorType<unknown>
+    export type EditAnswerTranscriptMutationVariables = {id: string;applicationId: string;mediaId: string;data: BodyType<TranscriptTextRequest>}
+
+    export const useEditAnswerTranscript = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editAnswerTranscript>>, TError,EditAnswerTranscriptMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof editAnswerTranscript>>,
+        TError,
+        EditAnswerTranscriptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEditAnswerTranscriptMutationOptions(options), queryClient);
+    }
+    export type transcribeAnswerResponse200 = {
+  data: MediaTranscript
+  status: 200
+}
+
+export type transcribeAnswerResponseSuccess = (transcribeAnswerResponse200) & {
+  headers: Headers;
+};
+;
+
+export type transcribeAnswerResponse = (transcribeAnswerResponseSuccess)
+
+export const getTranscribeAnswerUrl = (id: string,
+    applicationId: string,
+    mediaId: string,) => {
+
+
+
+
+  return `/companies/${id}/applications/${applicationId}/media/${mediaId}/transcript`
+}
+
+export const transcribeAnswer = async (id: string,
+    applicationId: string,
+    mediaId: string, options?: Parameters<typeof customInstance>[1]): Promise<transcribeAnswerResponse> => {
+
+  return customInstance<transcribeAnswerResponse>(getTranscribeAnswerUrl(id,applicationId,mediaId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getTranscribeAnswerMutationKey = () => ['transcribeAnswer'] as const;
+
+export const getTranscribeAnswerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transcribeAnswer>>, TError,TranscribeAnswerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof transcribeAnswer>>, TError,TranscribeAnswerMutationVariables, TContext> => {
+
+const mutationKey = getTranscribeAnswerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transcribeAnswer>>, TranscribeAnswerMutationVariables> = (props) => {
+          const {id,applicationId,mediaId} = props ?? {};
+
+          return  transcribeAnswer(id,applicationId,mediaId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TranscribeAnswerMutationResult = NonNullable<Awaited<ReturnType<typeof transcribeAnswer>>>
+
+    export type TranscribeAnswerMutationError = ErrorType<unknown>
+    export type TranscribeAnswerMutationVariables = {id: string;applicationId: string;mediaId: string}
+
+    export const useTranscribeAnswer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transcribeAnswer>>, TError,TranscribeAnswerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transcribeAnswer>>,
+        TError,
+        TranscribeAnswerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTranscribeAnswerMutationOptions(options), queryClient);
     }
     export type list8Response200 = {
   data: PageResponseCompanySummary
@@ -3264,89 +3447,6 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCreateBranchMutationOptions(options), queryClient);
     }
-    export type transcribeAnswerResponse200 = {
-  data: MediaTranscript
-  status: 200
-}
-
-export type transcribeAnswerResponseSuccess = (transcribeAnswerResponse200) & {
-  headers: Headers;
-};
-;
-
-export type transcribeAnswerResponse = (transcribeAnswerResponseSuccess)
-
-export const getTranscribeAnswerUrl = (id: string,
-    applicationId: string,
-    mediaId: string,) => {
-
-
-
-
-  return `/companies/${id}/applications/${applicationId}/media/${mediaId}/transcript`
-}
-
-export const transcribeAnswer = async (id: string,
-    applicationId: string,
-    mediaId: string, options?: Parameters<typeof customInstance>[1]): Promise<transcribeAnswerResponse> => {
-
-  return customInstance<transcribeAnswerResponse>(getTranscribeAnswerUrl(id,applicationId,mediaId),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getTranscribeAnswerMutationKey = () => ['transcribeAnswer'] as const;
-
-export const getTranscribeAnswerMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transcribeAnswer>>, TError,TranscribeAnswerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof transcribeAnswer>>, TError,TranscribeAnswerMutationVariables, TContext> => {
-
-const mutationKey = getTranscribeAnswerMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transcribeAnswer>>, TranscribeAnswerMutationVariables> = (props) => {
-          const {id,applicationId,mediaId} = props ?? {};
-
-          return  transcribeAnswer(id,applicationId,mediaId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type TranscribeAnswerMutationResult = NonNullable<Awaited<ReturnType<typeof transcribeAnswer>>>
-
-    export type TranscribeAnswerMutationError = ErrorType<unknown>
-    export type TranscribeAnswerMutationVariables = {id: string;applicationId: string;mediaId: string}
-
-    export const useTranscribeAnswer = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transcribeAnswer>>, TError,TranscribeAnswerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof transcribeAnswer>>,
-        TError,
-        TranscribeAnswerMutationVariables,
-        TContext
-      > => {
-      return useMutation(getTranscribeAnswerMutationOptions(options), queryClient);
-    }
     export type aiEvaluationResponse200 = {
   data: Evaluation
   status: 200
@@ -5092,6 +5192,128 @@ export function useRoles<TData = Awaited<ReturnType<typeof roles>>, TError = Err
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getRolesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type gradingQuestionResponse200 = {
+  data: QuestionContent
+  status: 200
+}
+
+export type gradingQuestionResponseSuccess = (gradingQuestionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type gradingQuestionResponse = (gradingQuestionResponseSuccess)
+
+export const getGradingQuestionUrl = (id: string,
+    examVersionId: string,
+    questionVersionId: string,) => {
+
+
+
+
+  return `/companies/${id}/exam-versions/${examVersionId}/questions/${questionVersionId}`
+}
+
+export const gradingQuestion = async (id: string,
+    examVersionId: string,
+    questionVersionId: string, options?: Parameters<typeof customInstance>[1]): Promise<gradingQuestionResponse> => {
+
+  return customInstance<gradingQuestionResponse>(getGradingQuestionUrl(id,examVersionId,questionVersionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGradingQuestionQueryKey = (id: string,
+    examVersionId: string,
+    questionVersionId: string,) => {
+    return [
+    `/companies/${id}/exam-versions/${examVersionId}/questions/${questionVersionId}`
+    ] as const;
+    }
+
+
+export const getGradingQuestionQueryOptions = <TData = Awaited<ReturnType<typeof gradingQuestion>>, TError = ErrorType<unknown>>(id: string,
+    examVersionId: string,
+    questionVersionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gradingQuestion>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGradingQuestionQueryKey(id,examVersionId,questionVersionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof gradingQuestion>>> = ({ signal }) => gradingQuestion(id,examVersionId,questionVersionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && examVersionId !== null && examVersionId !== undefined && questionVersionId !== null && questionVersionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof gradingQuestion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GradingQuestionQueryResult = NonNullable<Awaited<ReturnType<typeof gradingQuestion>>>
+export type GradingQuestionQueryError = ErrorType<unknown>
+
+
+export function useGradingQuestion<TData = Awaited<ReturnType<typeof gradingQuestion>>, TError = ErrorType<unknown>>(
+ id: string,
+    examVersionId: string,
+    questionVersionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gradingQuestion>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof gradingQuestion>>,
+          TError,
+          Awaited<ReturnType<typeof gradingQuestion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGradingQuestion<TData = Awaited<ReturnType<typeof gradingQuestion>>, TError = ErrorType<unknown>>(
+ id: string,
+    examVersionId: string,
+    questionVersionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gradingQuestion>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof gradingQuestion>>,
+          TError,
+          Awaited<ReturnType<typeof gradingQuestion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGradingQuestion<TData = Awaited<ReturnType<typeof gradingQuestion>>, TError = ErrorType<unknown>>(
+ id: string,
+    examVersionId: string,
+    questionVersionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gradingQuestion>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGradingQuestion<TData = Awaited<ReturnType<typeof gradingQuestion>>, TError = ErrorType<unknown>>(
+ id: string,
+    examVersionId: string,
+    questionVersionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gradingQuestion>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGradingQuestionQueryOptions(id,examVersionId,questionVersionId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

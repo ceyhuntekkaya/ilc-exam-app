@@ -8,6 +8,7 @@ import type { MediaTranscript } from './mediaTranscript';
 import type { QueueItemAnswer } from './queueItemAnswer';
 import type { QueueItemEscapeReason } from './queueItemEscapeReason';
 import type { QueueItemScoreSource } from './queueItemScoreSource';
+import type { RubricPanel } from './rubricPanel';
 
 export interface QueueItem {
   answerId?: string;
@@ -33,4 +34,6 @@ export interface QueueItem {
   escapeReason?: QueueItemEscapeReason;
   scoreSource?: QueueItemScoreSource;
   reviewedBy?: string;
+  transcriptEditable?: boolean;
+  rubricPanel?: RubricPanel;
 }
