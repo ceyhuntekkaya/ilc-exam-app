@@ -11,7 +11,7 @@ vi.mock("@/src/api/generated/result-action-controller/result-action-controller",
 const { ResultRosterTable } = await import("./ResultRosterTable");
 
 const ROSTER: ResultRoster = {
-  examTitle: "APEX",
+  examTitle: "ILC Placement",
   examTotal: 100,
   students: [
     {
@@ -57,7 +57,7 @@ const ROSTER: ResultRoster = {
   ],
 };
 
-function render(onOpen = vi.fn()) {
+function render(onOpen = vi.fn(), onPrintStudent = vi.fn()) {
   renderWithProviders(
     <ResultRosterTable
       companyId="c1"
@@ -66,6 +66,7 @@ function render(onOpen = vi.fn()) {
       onChanged={vi.fn()}
       creatingReport={false}
       onCreateReport={vi.fn()}
+      onPrintStudent={onPrintStudent}
     />,
   );
   return onOpen;
@@ -100,9 +101,18 @@ describe("ResultRosterTable", () => {
     render();
 
     expect(screen.getAllByRole("button", { name: "Yayınla" })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Karne" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Veli karnesi" })).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "Yayınla" }));
     expect(publishMutate).toHaveBeenCalledWith({ companyId: "c1", applicationId: "app-1" });
+  });
+
+  it("veli karnesi yayın ya da basım beklemeden, o öğrencinin denemesiyle istenir", async () => {
+    const user = userEvent.setup();
+    const onPrintStudent = vi.fn();
+    render(vi.fn(), onPrintStudent);
+
+    await user.click(screen.getByRole("button", { name: "Veli karnesi" }));
+    expect(onPrintStudent).toHaveBeenCalledWith("app-1", "Ada Bal");
   });
 });

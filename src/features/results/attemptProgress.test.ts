@@ -38,8 +38,8 @@ describe("attemptProgress", () => {
   });
 
   it("yayınla ve karne yalnız değerlendirme tamamsa çıkar", () => {
-    const pending = { attendance: "TAKEN" as const, gradingState: "AWAITING_MANUAL" as const, evaluationComplete: false, resultId: undefined };
-    const ready = { attendance: "TAKEN" as const, gradingState: "READY" as const, evaluationComplete: true, resultId: "r", published: false };
+    const pending = { attendance: "TAKEN" as const, gradingState: "AWAITING_MANUAL" as const, evaluationComplete: false, resultId: undefined, applicationId: "a" };
+    const ready = { attendance: "TAKEN" as const, gradingState: "READY" as const, evaluationComplete: true, resultId: "r", published: false, applicationId: "a" };
     const done = { ...ready, gradingState: "PUBLISHED" as const, published: true };
     expect(canPublish(pending)).toBe(false);
     expect(canPrintReportCard(pending)).toBe(false);

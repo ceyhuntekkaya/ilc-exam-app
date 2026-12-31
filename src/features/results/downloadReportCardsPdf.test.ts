@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { downloadReportCardsPdf } from "./downloadReportCardsPdf";
+import { downloadParentCardsPdf } from "./downloadReportCardsPdf";
 
-describe("downloadReportCardsPdf (pilot)", () => {
+const SCOPE = {
+  instituteId: "i1",
+  academicYearId: "y1",
+  examVersionId: "e1",
+  branchId: "b1",
+  thresholdPercent: 60,
+  minEvidence: 2,
+};
+
+describe("downloadParentCardsPdf", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("toplu karneyi Türkçe ister (locale=tr); dil verilmezse sunucu İngilizce basıyordu", async () => {
-    // jsdom'un Blob'unda `stream()` yok; `new Response(blob)` CI'da patlıyordu. İndirme yalnız
-    // `ok` ve `blob()` okuduğundan asgari bir yanıt taklidi yeterli.
+  function stubOk() {
+    // jsdom'un Blob'unda `stream()` yok; indirme yalnız `ok` ve `blob()` okuduğundan asgari yanıt taklidi yeter.
     const fetchMock = vi.fn(async () => ({
       ok: true,
       status: 200,
@@ -15,24 +23,35 @@ describe("downloadReportCardsPdf (pilot)", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() });
+    return fetchMock;
+  }
 
-    await downloadReportCardsPdf("c1", { instituteId: "i1", academicYearId: "y1", examVersionId: "e1", branchId: "b1" });
-
-    const url = String((fetchMock.mock.calls[0] as unknown[])[0]);
-    expect(url).toContain("/report/companies/c1/report-cards/pdf?");
-    expect(new URL(url, "http://x").searchParams.get("locale")).toBe("tr");
-    expect(new URL(url, "http://x").searchParams.get("branchId")).toBe("b1");
+  it("şube karnesini eşik ve en az kanıtla, Türkçe ister; basım aranmaz", async () => {
+    const fetchMock = stubOk();
+    await downloadParentCardsPdf("c1", SCOPE);
+    const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]), "http://x");
+    expect(url.pathname).toBe("/api/backend/report/companies/c1/report-cards/pdf");
+    expect(url.searchParams.get("locale")).toBe("tr");
+    expect(url.searchParams.get("branchId")).toBe("b1");
+    expect(url.searchParams.get("thresholdPercent")).toBe("60");
+    expect(url.searchParams.get("minEvidence")).toBe("2");
+    expect(url.searchParams.has("applicationId")).toBe(false);
   });
 
-  it("404'te 'Not Found' yerine puanlanmış karne olmadığını söyler", async () => {
+  it("tek öğrenci için applicationId gönderir", async () => {
+    const fetchMock = stubOk();
+    await downloadParentCardsPdf("c1", { ...SCOPE, applicationId: "a9" });
+    const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]), "http://x");
+    expect(url.searchParams.get("applicationId")).toBe("a9");
+  });
+
+  it("409'da sunucunun söylediği nedeni gösterir", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: false,
-      status: 404,
-      statusText: "Not Found",
-      json: async () => ({ detail: "Bu sonuç için rapor verisi kaydedilmemiş" }),
+      status: 409,
+      statusText: "Conflict",
+      json: async () => ({ detail: "Karne alabilecek öğrenci yok" }),
     })));
-    await expect(
-      downloadReportCardsPdf("c1", { instituteId: "i1", academicYearId: "y1", examVersionId: "e1", branchId: "b1" }),
-    ).rejects.toThrow(/puanlanmış karne yok/);
+    await expect(downloadParentCardsPdf("c1", SCOPE)).rejects.toThrow("Karne alabilecek öğrenci yok");
   });
 });

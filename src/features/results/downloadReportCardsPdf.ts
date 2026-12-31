@@ -15,8 +15,10 @@ export async function fetchPdf(url: string): Promise<Blob> {
   if (!response.ok) {
     let message = response.statusText || "PDF indirilemedi";
     try {
-      const body = (await response.json()) as { error?: string };
-      if (body?.error) message = body.error;
+      // Spring hata gövdesi `detail` (ResponseStatusException) ya da `error` alanında gelir.
+      const body = (await response.json()) as { error?: string; detail?: string };
+      if (body?.detail) message = body.detail;
+      else if (body?.error) message = body.error;
     } catch {
       // gövde JSON değilse durum metni yeterli
     }
@@ -38,39 +40,53 @@ export function triggerDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Bir şube+sınav için birleştirilmiş toplu karne PDF'i — {@code ReportController.reportCardsPdf}. */
-export async function downloadReportCardsPdf(companyId: string, params: {
+export type ParentCardParams = {
   instituteId: string;
   academicYearId: string;
   examVersionId: string;
   branchId: string;
-}): Promise<void> {
-  // Pilot düzeltmesi: dil verilmezse sunucu karneyi İngilizce basıyordu (personel ekranı Türkçe).
-  const query = new URLSearchParams({ ...params, locale: "tr" });
+  /** "Gösterdi" eşiği (%) ve karar için en az kanıt (madde) — karneyi alan kişi o anda verir. */
+  thresholdPercent: number;
+  minEvidence: number;
+  /** Verilirse yalnız o öğrencinin karnesi; yoksa şubenin tamamı. */
+  applicationId?: string;
+};
+
+/**
+ * Veli karnesi, tek PDF — {@code ReportController.reportCardsPdf}. Basım ya da yayın GEREKMEZ: sunucu, sınavı teslim
+ * etmiş ve değerlendirmesi tamamlanmış öğrenciler için karneyi anlık hesaplar. {@code applicationId} verilirse tek
+ * öğrenci, verilmezse şubenin tamamı.
+ */
+export async function downloadParentCardsPdf(companyId: string, params: ParentCardParams): Promise<void> {
+  const { applicationId, thresholdPercent, minEvidence, ...scope } = params;
+  const query = new URLSearchParams({
+    ...scope,
+    thresholdPercent: String(thresholdPercent),
+    minEvidence: String(minEvidence),
+    locale: "tr",
+  });
+  if (applicationId) query.set("applicationId", applicationId);
+  // Hata mesajını (ör. "Karne alabilecek öğrenci yok…") sunucu söyler; fetchPdf `detail`i taşır.
+  const blob = await fetchPdf(`/api/backend/report/companies/${companyId}/report-cards/pdf?${query.toString()}`);
+  triggerDownload(blob, applicationId ? "veli-karnesi.pdf" : "veli-karneleri.pdf");
+}
+
+/** Adayın kendi veli karnesi — {@code ReportController.myReportCardPdf} ({@code applicationId} ile). */
+export async function downloadMyReportCardPdf(applicationId: string): Promise<void> {
   let blob: Blob;
   try {
-    blob = await fetchPdf(`/api/backend/report/companies/${companyId}/report-cards/pdf?${query.toString()}`);
+    blob = await fetchPdf(`/api/backend/report/me/applications/${applicationId}/report-card/pdf`);
   } catch (error) {
-    // Sunucu, kapsamda puanlanmış (sonuç kaydı oluşmuş) hiç başvuru yoksa 404 döner; gövde
-    // Spring'in `detail` alanında gelir ve fetchPdf yalnız `error` okuduğundan "Not Found" görünürdü.
     if ((error as { status?: number }).status === 404) {
-      throw new Error(
-        "Bu şube için puanlanmış karne yok. Sınavı bitiren öğrencilerin sonucu henüz hesaplanmamış; sonuçlar puanlandıktan sonra tekrar deneyin.",
-      );
+      throw new Error("Karneniz henüz okulunuz tarafından basılmadı.");
     }
     throw error;
   }
-  triggerDownload(blob, "karneler.pdf");
-}
-
-/** Tek bir sonucun karne PDF'i — personel görünümü ({@code ReportController.staffReportPdf}). */
-export async function downloadStaffReportPdf(companyId: string, applicationResultId: string): Promise<void> {
-  const blob = await fetchPdf(`/api/backend/report/companies/${companyId}/results/${applicationResultId}/pdf?locale=tr`);
-  triggerDownload(blob, `karne-${applicationResultId}.pdf`);
-}
-
-/** Adayın kendi karne PDF'i — {@code ReportController.myReportCardPdf} ({@code applicationId} ile). */
-export async function downloadMyReportCardPdf(applicationId: string): Promise<void> {
-  const blob = await fetchPdf(`/api/backend/report/me/applications/${applicationId}/report-card/pdf`);
   triggerDownload(blob, `karne-${applicationId}.pdf`);
+}
+
+/** Bir kazanım karnesi basımının veli karneleri — {@code OutcomeCardController.parentReportPdf}. */
+export async function downloadParentReportsForIssue(companyId: string, issueId: string, issueNo?: number): Promise<void> {
+  const blob = await fetchPdf(`/api/backend/report/companies/${companyId}/outcome-cards/${issueId}/parent-pdf`);
+  triggerDownload(blob, `veli-karneleri-${issueNo ?? issueId}.pdf`);
 }

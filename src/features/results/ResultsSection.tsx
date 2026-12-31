@@ -18,7 +18,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { answerKeyVisible, choicePaint, type ChoicePaint } from "./choiceTone";
 import { canOpenPaper } from "./attemptProgress";
-import { downloadReportCardsPdf } from "./downloadReportCardsPdf";
+import { downloadParentCardsPdf } from "./downloadReportCardsPdf";
+import { ParentCardDialog } from "./ParentCardDialog";
+import { ItemReviewPanel } from "./outcomeCard/ItemReviewPanel";
+import { OutcomeCardPanel } from "./outcomeCard/OutcomeCardPanel";
 import { ResultRosterTable } from "./ResultRosterTable";
 import { skillClass, skillFamily } from "./skill";
 
@@ -260,7 +263,13 @@ export function ResultsSection({ companyId }: { companyId: string }) {
   const askedApplication = searchParams.get("applicationId") ?? "";
   const askedStudent = searchParams.get("studentId") ?? "";
   const [creatingReport, setCreatingReport] = useState(false);
+  // Veli karnesi ayar penceresi: tek öğrenci (applicationId) ya da şubenin tamamı.
+  const [cardTarget, setCardTarget] = useState<{ applicationId?: string; name?: string } | null>(null);
   const queryClient = useQueryClient();
+  // Kazanım karnesi ve madde kontrolü, öğrenci tablosunun yerine açılır; kapsam değişince kapanır.
+  const [outcomeView, setOutcomeView] = useState<
+    { scopeKey: string } & ({ kind: "card" } | { kind: "review"; applicationId: string; studentName: string }) | null
+  >(null);
 
   const rosterParams = {
     instituteId: scope.campusId,
@@ -274,6 +283,8 @@ export function ResultsSection({ companyId }: { companyId: string }) {
     queryFn: ({ signal }) => resultRoster(companyId, rosterParams, { signal }),
   });
   const roster = rosterQ.data?.data;
+  const scopeKey = Object.values(rosterParams).join("|");
+  const openOutcomeView = outcomeView?.scopeKey === scopeKey ? outcomeView : null;
   // Kâğıdı açılabilen denemeler: cevabı olan teslim ya da süren sınav. Girmeyen öğrenci listede olsa da açılmaz.
   const openable = useMemo(() => {
     const ids = new Set<string>();
@@ -318,18 +329,21 @@ export function ResultsSection({ companyId }: { companyId: string }) {
       ),
   });
 
-  async function createReport() {
+  async function createReport(settings: { thresholdPercent: number; minEvidence: number }) {
     setCreatingReport(true);
     try {
-      await downloadReportCardsPdf(companyId, {
+      await downloadParentCardsPdf(companyId, {
         instituteId: scope.campusId,
         academicYearId: scope.seasonId,
         examVersionId: scope.examValue,
         branchId: scope.branchValue,
+        applicationId: cardTarget?.applicationId,
+        ...settings,
       });
-      notify.success("Karneler indirildi");
+      notify.success(cardTarget?.applicationId ? "Veli karnesi indirildi" : "Veli karneleri indirildi");
+      setCardTarget(null);
     } catch (err) {
-      notify.error(errorMessage(err, "Karneler oluşturulamadı"));
+      notify.error(errorMessage(err, "Veli karnesi indirilemedi"));
     } finally {
       setCreatingReport(false);
     }
@@ -388,6 +402,23 @@ export function ResultsSection({ companyId }: { companyId: string }) {
         <Skeleton className="h-64 rounded-xl" />
       ) : rosterQ.isError ? (
         <ErrorState error={rosterQ.error} onRetry={() => void rosterQ.refetch()} />
+      ) : openOutcomeView ? (
+        <div className="grid gap-3">
+          <div>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setOutcomeView(null)}>
+              ← Öğrenci tablosuna dön
+            </Button>
+          </div>
+          {openOutcomeView.kind === "card" ? (
+            <OutcomeCardPanel key={scopeKey} companyId={companyId} scope={rosterParams} />
+          ) : (
+            <ItemReviewPanel
+              companyId={companyId}
+              applicationId={openOutcomeView.applicationId}
+              studentName={openOutcomeView.studentName}
+            />
+          )}
+        </div>
       ) : !detailMode ? (
         roster ? (
           <ResultRosterTable
@@ -396,7 +427,10 @@ export function ResultsSection({ companyId }: { companyId: string }) {
             onOpen={choose}
             onChanged={refreshResults}
             creatingReport={creatingReport}
-            onCreateReport={() => void createReport()}
+            onCreateReport={() => setCardTarget({})}
+            onPrintStudent={(applicationId, name) => setCardTarget({ applicationId, name })}
+            onOutcomeCard={() => setOutcomeView({ scopeKey, kind: "card" })}
+            onReview={(applicationId, studentName) => setOutcomeView({ scopeKey, kind: "review", applicationId, studentName })}
           />
         ) : null
       ) : reportQ.isLoading ? (
@@ -418,7 +452,7 @@ export function ResultsSection({ companyId }: { companyId: string }) {
               selectedId={selected?.applicationId ?? ""}
               onChoose={choose}
               creatingReport={creatingReport}
-              onCreateReport={() => void createReport()}
+              onCreateReport={() => setCardTarget({})}
             />
             {detailQ.isLoading ? (
               <Skeleton className="h-96 rounded-xl" />
@@ -430,6 +464,20 @@ export function ResultsSection({ companyId }: { companyId: string }) {
           </div>
         </div>
       )}
+      <ParentCardDialog
+        open={cardTarget !== null}
+        companyId={companyId}
+        scope={rosterParams}
+        title={cardTarget?.applicationId ? `Veli karnesi — ${cardTarget.name ?? "öğrenci"}` : "Şube veli karneleri"}
+        description={
+          cardTarget?.applicationId
+            ? "Karne şimdi hesaplanır; basım ya da yayın gerekmez."
+            : "Sınavı teslim etmiş ve tüm soruları değerlendirilmiş öğrencilerin karnesi tek PDF'te indirilir. Basım ya da yayın gerekmez."
+        }
+        pending={creatingReport}
+        onClose={() => setCardTarget(null)}
+        onConfirm={(settings) => void createReport(settings)}
+      />
     </div>
   );
 }
@@ -473,7 +521,7 @@ function StudentList({
           loading={creatingReport}
           onClick={onCreateReport}
         >
-          Karne oluştur
+          Veli karnelerini indir
         </Button>
       </header>
       <ul className="min-h-0 flex-1 overflow-y-auto">

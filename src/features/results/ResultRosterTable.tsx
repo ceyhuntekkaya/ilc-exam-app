@@ -3,7 +3,6 @@
 import { usePublishOne } from "@/src/api/generated/result-action-controller/result-action-controller";
 import type { ResultRoster, ResultRosterRow } from "@/src/api/generated/models";
 import { Badge, Button, IconFile, SectionTable, SectionToolbar, errorMessage, notify } from "@/src/ui";
-import { useState } from "react";
 import {
   attendanceLabel,
   canOpenPaper,
@@ -12,7 +11,6 @@ import {
   evaluationLabel,
   progressCounts,
 } from "./attemptProgress";
-import { downloadStaffReportPdf } from "./downloadReportCardsPdf";
 
 const COLUMNS = ["Öğrenci", "Katılım", { label: "Puan", align: "right" as const }, "Değerlendirme", ""];
 
@@ -41,7 +39,7 @@ function Cell({ label, detail, tone }: { label: string; detail?: string; tone: P
 
 /**
  * Seçili sınav + şubede kayıtlı HER öğrenci: giren, girmeyen, sınavda olan. Girmeyen öğrenciye tıklanamaz.
- * Değerlendirmesi tamam olan satırda "Yayınla" ve "Karne" eylemleri çıkar.
+ * Değerlendirmesi tamam olan satırda "Yayınla" ve "Veli karnesi" eylemleri çıkar; karne için yayın ya da basım gerekmez.
  */
 export function ResultRosterTable({
   companyId,
@@ -50,6 +48,9 @@ export function ResultRosterTable({
   onChanged,
   creatingReport,
   onCreateReport,
+  onPrintStudent,
+  onOutcomeCard,
+  onReview,
 }: {
   companyId: string;
   roster: ResultRoster;
@@ -57,11 +58,14 @@ export function ResultRosterTable({
   onChanged: () => void;
   creatingReport: boolean;
   onCreateReport: () => void;
+  /** Tek öğrencinin veli karnesi (ayar penceresini üst bileşen açar). */
+  onPrintStudent: (applicationId: string, studentName: string) => void;
+  onOutcomeCard?: () => void;
+  onReview?: (applicationId: string, studentName: string) => void;
 }) {
   const rows = roster.students ?? [];
   const examTotal = roster.examTotal ?? 0;
   const counts = progressCounts(rows.map((row) => row.progress));
-  const [printing, setPrinting] = useState<string | null>(null);
   const publish = usePublishOne({
     mutation: {
       onSuccess: () => {
@@ -71,17 +75,6 @@ export function ResultRosterTable({
       onError: (err) => notify.error(errorMessage(err, "Sonuç yayınlanamadı")),
     },
   });
-
-  async function print(resultId: string) {
-    setPrinting(resultId);
-    try {
-      await downloadStaffReportPdf(companyId, resultId);
-    } catch (err) {
-      notify.error(errorMessage(err, "Karne oluşturulamadı"));
-    } finally {
-      setPrinting(null);
-    }
-  }
 
   return (
     <SectionTable
@@ -96,8 +89,13 @@ export function ResultRosterTable({
             değerlendirme: {counts.pending} eksik · {counts.complete} tamam · {counts.published} yayınlandı
           </span>
           <Button type="button" size="sm" variant="secondary" icon={<IconFile />} loading={creatingReport} onClick={onCreateReport}>
-            Şube karnelerini indir
+            Şube veli karnelerini indir
           </Button>
+          {onOutcomeCard ? (
+            <Button type="button" size="sm" variant="primary" icon={<IconFile />} onClick={onOutcomeCard}>
+              Kazanım karnesi
+            </Button>
+          ) : null}
         </SectionToolbar>
       }
       rows={rows.map((row) => {
@@ -106,7 +104,6 @@ export function ResultRosterTable({
         const evaluation = evaluationLabel(progress);
         const openable = canOpenPaper(progress);
         const name = fullName(row);
-        const resultId = progress?.resultId;
         return [
           openable ? (
             <button
@@ -135,16 +132,20 @@ export function ResultRosterTable({
                 Yayınla
               </Button>
             ) : null}
-            {canPrintReportCard(progress) && resultId ? (
+            {onReview && progress?.evaluationComplete && progress.applicationId ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => onReview(progress.applicationId!, name)}>
+                Kazanım kontrolü
+              </Button>
+            ) : null}
+            {canPrintReportCard(progress) && progress?.applicationId ? (
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
                 icon={<IconFile />}
-                loading={printing === resultId}
-                onClick={() => void print(resultId)}
+                onClick={() => onPrintStudent(progress.applicationId!, name)}
               >
-                Karne
+                Veli karnesi
               </Button>
             ) : null}
           </span>,

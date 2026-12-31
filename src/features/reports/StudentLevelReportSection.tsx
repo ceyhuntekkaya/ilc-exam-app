@@ -45,7 +45,7 @@ export function StudentLevelReportSection({ applicationId }: { applicationId: st
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-fg">Level report</h2>
         <Button variant="secondary" size="sm" onClick={() => void download()} disabled={downloading}>
-          {downloading ? "Downloading…" : "Download PDF"}
+          {downloading ? "Downloading…" : "Download report card"}
         </Button>
       </div>
       <IntegrityAssuranceBadges report={report} />

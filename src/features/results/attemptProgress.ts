@@ -84,9 +84,9 @@ export function canPublish(progress?: AttemptProgress | null): boolean {
   return Boolean(progress?.evaluationComplete && !progress.published && progress.gradingState === "READY");
 }
 
-/** Karne: değerlendirme tamam ve sonuç kaydı var. */
+/** Veli karnesi: teslim etmiş ve tüm soruları değerlendirilmiş (yayın ve karne basımı aranmaz). */
 export function canPrintReportCard(progress?: AttemptProgress | null): boolean {
-  return Boolean(progress?.evaluationComplete && progress.resultId);
+  return Boolean(progress?.attendance === "TAKEN" && progress.evaluationComplete && progress.applicationId);
 }
 
 export type ProgressCounts = {
