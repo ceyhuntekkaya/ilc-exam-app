@@ -33,6 +33,9 @@ export function formatHelp(type: string, interaction?: Record<string, unknown>):
   return HELP[type] ?? null;
 }
 
+/** Tür rozeti + yönerge satırı şimdilik HİÇBİR şablonda gösterilmez; geri açmak için true yap. */
+const SHOW_FORMAT_HINT = false;
+
 export function FormatHint({
   type,
   interaction,
@@ -42,6 +45,7 @@ export function FormatHint({
   interaction?: Record<string, unknown>;
   className?: string;
 }) {
+  if (!SHOW_FORMAT_HINT) return null;
   const help = formatHelp(type, interaction);
   if (!help) return null;
   return (

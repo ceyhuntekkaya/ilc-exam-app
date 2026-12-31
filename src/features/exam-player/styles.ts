@@ -26,7 +26,7 @@ export const epSelect =
 export const epCard = "rounded-[10px] border border-exam-slate-200 bg-white";
 
 export const epInstructionBanner =
-  "rounded-[6px] border-l-4 border-exam-navy-900 bg-exam-slate-100 px-4 py-3 text-lg leading-snug font-medium text-exam-navy-900";
+  "rounded-[4px] bg-exam-navy-900 px-4 py-3 text-lg leading-snug font-bold tracking-[0.02em] text-white [&_a]:text-white [&_a]:underline";
 
 export const epRecordStart =
   "min-h-12 rounded-[10px] bg-exam-navy-900 px-6 py-3 text-sm font-bold text-white transition-colors duration-120 hover:bg-exam-navy-600 disabled:opacity-50";

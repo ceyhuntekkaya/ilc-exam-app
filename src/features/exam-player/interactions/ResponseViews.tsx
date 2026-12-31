@@ -20,7 +20,7 @@ import { checkMediaQuota, classifyRecordingError, STUCK_UPLOAD_THRESHOLD_MS, tim
 import { enqueueEvent } from "@/src/features/exam-flow/eventQueue";
 import { applicationMediaContentUrl, openAnswerContentTicket, openMediaIntent } from "@/src/features/exam-player/session/studentMediaApi";
 import { PreviewAnswerBanner, PreviewHtmlNote } from "@/src/features/exam-player/preview/PreviewAnswerBanner";
-import { epInput, epRecordStart, epRecordStop } from "@/src/features/exam-player/styles";
+import { epRecordStart, epRecordStop } from "@/src/features/exam-player/styles";
 import { type HtmlValue } from "@/src/features/exam-player/types";
 import { expectFullscreenExit, settleExpectedExitSoon, withExpectedExit } from "@/src/features/exam-flow/fullscreen";
 import { cn } from "@/src/lib/utils/cn";
@@ -62,6 +62,17 @@ function ManualAnswerHints({
 }
 
 const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+
+/** Defter sayfası: satır yüksekliği (leading-8 = 2rem) ile aynı aralıkta çizgiler; metinle birlikte kayar. */
+const NOTEBOOK_LINES = {
+  backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), #cfe0f2 calc(2rem - 1px), #cfe0f2 2rem)",
+  backgroundAttachment: "local",
+} as const;
+/** Sol kenardaki ciltleme delikleri (4rem'de bir). */
+const NOTEBOOK_HOLES = {
+  backgroundImage: "radial-gradient(circle at 1.25rem 2rem, #e4e7ec 0, #e4e7ec 0.4rem, #cdd3dc 0.4rem, #cdd3dc 0.45rem, transparent 0.5rem)",
+  backgroundSize: "100% 4rem",
+} as const;
 
 /** Yazmaya ara verince bu kadar sonra kaydedilir. */
 const AUTOSAVE_PAUSE_MS = 3000;
@@ -163,32 +174,37 @@ export function OpenEndedView({
 
   return (
     <div className="space-y-2">
-      <textarea
-        disabled={disabled}
-        spellCheck={spellcheck}
-        value={text}
-        rows={8}
-        aria-label="Your answer"
-        onPaste={(e) => {
-          if (!pasteAllowed) e.preventDefault();
-        }}
-        onBlur={() => {
-          if (dirty) saveRef.current();
-        }}
-        onChange={(e) => {
-          const next = e.target.value;
-          if (limitMode === "HARD" && maxWords != null && countWords(next) > maxWords) return;
-          setText(next);
-          setJustSaved(false);
-        }}
+      {/* Defter: çizgili sayfa, kırmızı kenar çizgisi ve soldaki delikler — yalnız görünüm, davranış aynı. */}
+      <div
         className={cn(
-          "min-h-48 w-full text-base leading-relaxed",
-          over && limitMode === "SOFT"
-            ? "rounded-[6px] border border-exam-bad bg-white px-4 py-3 text-exam-slate-800 outline-none focus:ring-2 focus:ring-exam-bad-bg"
-            : epInput,
+          "relative overflow-hidden rounded-[10px] border-2 bg-[#fffdf6] py-3 shadow-sm transition-colors duration-120",
+          over && limitMode === "SOFT" ? "border-exam-bad" : "border-exam-slate-300 focus-within:border-exam-navy-900",
         )}
-        placeholder="Write your answer here…"
-      />
+      >
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-12 border-r-2 border-[#f2b5b5]" style={NOTEBOOK_HOLES} />
+        <textarea
+          disabled={disabled}
+          spellCheck={spellcheck}
+          value={text}
+          rows={8}
+          aria-label="Your answer"
+          onPaste={(e) => {
+            if (!pasteAllowed) e.preventDefault();
+          }}
+          onBlur={() => {
+            if (dirty) saveRef.current();
+          }}
+          onChange={(e) => {
+            const next = e.target.value;
+            if (limitMode === "HARD" && maxWords != null && countWords(next) > maxWords) return;
+            setText(next);
+            setJustSaved(false);
+          }}
+          style={NOTEBOOK_LINES}
+          className="block min-h-48 w-full resize-y bg-transparent pb-0 pl-[3.75rem] pr-4 pt-0 text-base leading-8 text-exam-slate-900 outline-none placeholder:text-exam-slate-400"
+          placeholder="Write your answer here…"
+        />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className={cn("text-sm font-semibold", over ? "text-exam-bad" : under ? "text-exam-warn" : "text-exam-slate-500")}>
           {words} {words === 1 ? "word" : "words"}
