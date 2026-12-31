@@ -7,7 +7,7 @@
 // activate() etmez (self.skipWaiting() OTOMATİK çağrılmaz) — yalnız sayfa "SKIP_WAITING"
 // mesajı gönderirse (src/lib/pwa/registerServiceWorker.ts, aktif oturum YOKSA) devreye girer.
 
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const SHELL_CACHE = `ilc-shell-${CACHE_VERSION}`;
 
 // Build zamanında hash'lenen _next/static/** dosyaları burada SABİT yazılamaz (her derlemede

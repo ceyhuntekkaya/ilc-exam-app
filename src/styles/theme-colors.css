@@ -28,6 +28,12 @@
 */
 
 @theme {
+  /* ILC Center kurumsal renkleri: docs/kurumsal/KURUMSAL.md. Marka yüzeylerinde yalnız bunlar. */
+  --color-brand-navy: #14365c;
+  --color-brand-accent: #e29500;
+  --color-brand-midnight: #0e243d;
+  --color-brand-soft: #f4f6f9;
+
   --color-primary-50: #fff5f2;
   --color-primary-100: #ffe8e1;
   --color-primary-200: #ffcbbb;

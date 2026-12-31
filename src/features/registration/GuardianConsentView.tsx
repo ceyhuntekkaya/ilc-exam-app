@@ -48,7 +48,7 @@ export function GuardianConsentView({ token }: { token: string }) {
           <div className="min-w-0 flex-1">
             <h1 className="sb-display text-3xl leading-[1.05] tracking-tight text-slate-900 sm:text-4xl">Guardian consent</h1>
             <p className="mt-2 text-base text-slate-500">
-              A candidate under 18 has signed up for the İngiliz Kültür Koleji exam platform and named you as their guardian. Your consent is needed to activate the account.
+              A candidate under 18 has signed up for the ILC exam platform and named you as their guardian. Your consent is needed to activate the account.
             </p>
           </div>
           <Mascot mood={error ? "thinking" : "hello"} size="md" />

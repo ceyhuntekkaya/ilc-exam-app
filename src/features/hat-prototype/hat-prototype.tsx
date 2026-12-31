@@ -322,7 +322,7 @@ const code = (i: number) => `${levelOf(i)}·${subOf(i)}`;
 
 /* ============================== Veri ============================== */
 
-const STUDENT = { first: "Defne", full: "Defne Arslan", cls: "7-B", school: "İngiliz Kültür Koleji", initials: "DA" };
+const STUDENT = { first: "Defne", full: "Defne Arslan", cls: "7-B", school: "Örnek Koleji", initials: "DA" };
 
 const POS: Record<Skill, number> = { r: 7, l: 6, w: 5, s: 4 };
 const B1_XFER = 6;

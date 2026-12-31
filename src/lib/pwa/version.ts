@@ -3,7 +3,7 @@
  * adımı/kütüphane eklemiyor (Workbox yok), bu yüzden otomatik bir enjeksiyon yok.
  * Yeni kabuk sürümü çıkınca İKİSİ de bump edilir.
  */
-export const CACHE_VERSION = "v1";
+export const CACHE_VERSION = "v2";
 
 /**
  * F3-01: sürüm güncellemesi sınav SIRASINDA uygulanmaz (plan: "aktif oturum varsa yeni sürüm

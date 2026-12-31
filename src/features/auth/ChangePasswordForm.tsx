@@ -73,7 +73,7 @@ export function ChangePasswordForm() {
   if (loading || !user) {
     return (
       <EntryFrame lang="en" logoHref="/">
-        <p role="status" className="mt-7 text-center text-sm text-[#3c3960]/75">
+        <p role="status" className="mt-7 text-center text-sm text-brand-midnight/75">
           …
         </p>
       </EntryFrame>
@@ -131,17 +131,17 @@ export function ChangePasswordForm() {
   return (
     <EntryFrame lang="en" logoHref="/">
       <form onSubmit={onSubmit} className="mt-7">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-[#241f4a]">{copy.title}</h1>
-        <p className="mt-1 text-sm text-[#3c3960]/75">{copy.lead}</p>
-        <label className="mt-6 block text-sm font-medium text-[#241f4a]">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-brand-midnight">{copy.title}</h1>
+        <p className="mt-1 text-sm text-brand-midnight/75">{copy.lead}</p>
+        <label className="mt-6 block text-sm font-medium text-brand-midnight">
           {copy.old}
           <input type="password" required autoComplete="current-password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} className={entryFieldClass} />
         </label>
-        <label className="mt-4 block text-sm font-medium text-[#241f4a]">
+        <label className="mt-4 block text-sm font-medium text-brand-midnight">
           {copy.next}
           <input type="password" required minLength={6} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={entryFieldClass} />
         </label>
-        <label className="mt-4 block text-sm font-medium text-[#241f4a]">
+        <label className="mt-4 block text-sm font-medium text-brand-midnight">
           {copy.confirm}
           <input type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={entryFieldClass} />
         </label>

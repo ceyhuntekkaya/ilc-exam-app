@@ -148,7 +148,7 @@ function Hello({ name, rows, now }: { name: string; rows: AssignmentCard[] | nul
           <Mascot mood="hello" size="md" priority className="hidden ring-white/20 sm:block lg:size-32" />
           <div className="min-w-0">
             <p className="font-kid text-xs font-bold tracking-widest text-indigo-300 uppercase">
-              APEX Student Portal
+              ILC Student Portal
             </p>
             <h1 className="sb-display mt-2 text-4xl leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
               Hello{name ? <>, <span className="bg-gradient-to-r from-amber-300 via-amber-200 to-amber-400 bg-clip-text text-transparent">{name}</span></> : ""}!

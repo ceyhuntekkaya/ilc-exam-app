@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-const logoClass = "mx-auto h-auto w-auto max-h-32 max-w-full mix-blend-multiply sm:max-h-40 md:max-h-44";
+const logoClass = "mx-auto h-20 w-auto max-w-full sm:h-24";
 
 export function EntryFrame({
   children,
@@ -22,10 +22,10 @@ export function EntryFrame({
 }) {
   const logo = (
     <Image
-      src="/brand/logo.png"
-      alt="İngiliz Kültür Koleji"
-      width={571}
-      height={508}
+      src="/brand/ilc-center.svg"
+      alt="ILC Center"
+      width={829}
+      height={354}
       priority
       className={logoClass}
     />
@@ -39,7 +39,7 @@ export function EntryFrame({
             <div aria-hidden className="h-2 rounded-t-[20px] bg-gradient-to-r from-indigo-600 via-purple-500 to-amber-400" />
             <div className="px-5 pt-7 pb-6 sm:px-8 sm:pt-8 sm:pb-8">
               {logoHref ? (
-                <Link href={logoHref} aria-label="İngiliz Kültür Koleji, home page" className="mx-auto block w-fit rounded-xl transition-transform hover:scale-[1.02]">
+                <Link href={logoHref} aria-label="ILC Center, home page" className="mx-auto block w-fit rounded-xl transition-transform hover:scale-[1.02]">
                   {logo}
                 </Link>
               ) : (
@@ -49,6 +49,7 @@ export function EntryFrame({
             </div>
           </div>
           {footer ? <div className="mt-6 px-2 text-center text-sm font-medium text-slate-500 sm:text-base">{footer}</div> : null}
+          <p className="mt-4 text-center text-xs text-slate-500">ILC Center is a GENIXO product</p>
         </div>
       </div>
     );
@@ -58,18 +59,18 @@ export function EntryFrame({
     <div
       lang={lang}
       data-panel={panel}
-      className="relative flex min-h-dvh flex-1 flex-col overflow-x-hidden bg-[#1c1a40] px-4 py-6 sm:px-8 md:py-10"
+      className="relative flex min-h-dvh flex-1 flex-col overflow-x-hidden bg-brand-midnight px-4 py-6 sm:px-8 md:py-10"
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 [background-image:repeating-linear-gradient(-32deg,transparent_0_16px,rgba(227,12,26,0.1)_16px_18px)]"
+        className="pointer-events-none absolute inset-0 [background-image:repeating-linear-gradient(-32deg,transparent_0_16px,rgba(226,149,0,0.08)_16px_18px)]"
       />
       <div className={cn("relative m-auto w-full", wide ? "max-w-2xl" : "max-w-lg")}>
         <div className="overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(8,6,28,0.38)]">
-          <div aria-hidden className="h-2 bg-[#e30c1a]" />
+          <div aria-hidden className="h-2 bg-brand-accent" />
           <div className="px-5 pt-7 pb-6 sm:px-8 sm:pt-8 sm:pb-8">
             {logoHref ? (
-              <Link href={logoHref} aria-label="İngiliz Kültür Koleji, home page" className="mx-auto block w-fit rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#333167]">
+              <Link href={logoHref} aria-label="ILC Center, home page" className="mx-auto block w-fit rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-navy">
                 {logo}
               </Link>
             ) : (
@@ -79,6 +80,7 @@ export function EntryFrame({
           </div>
         </div>
         {footer ? <div className="mt-5 px-2 text-center text-sm text-white/85">{footer}</div> : null}
+        <p className="mt-4 text-center text-xs text-white/70">ILC Center is a GENIXO product</p>
       </div>
     </div>
   );
@@ -93,22 +95,22 @@ export function EntryDoor({
   href: string;
   title: string;
   detail: string;
-  tone: "navy" | "crimson";
+  tone: "navy" | "accent";
 }) {
   return (
     <Link
       href={href}
-      className="group flex min-h-16 items-center gap-4 rounded-2xl border border-[#333167]/12 bg-[#f6f5fa] px-4 py-4 transition hover:border-[#333167]/28 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#333167] sm:min-h-[5.5rem] sm:px-5"
+      className="group flex min-h-16 items-center gap-4 rounded-2xl border border-brand-navy/12 bg-brand-soft px-4 py-4 transition hover:border-brand-navy/28 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy sm:min-h-[5.5rem] sm:px-5"
     >
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-lg leading-tight font-semibold tracking-tight text-[#241f4a]">{title}</span>
-        <span className="mt-1 block text-sm leading-snug text-[#3c3960]/80">{detail}</span>
+        <span className="block font-display text-lg leading-tight font-semibold tracking-tight text-brand-midnight">{title}</span>
+        <span className="mt-1 block text-sm leading-snug text-brand-midnight/80">{detail}</span>
       </span>
       <span
         aria-hidden
         className={cn(
-          "grid size-11 shrink-0 place-items-center rounded-full text-white transition group-hover:translate-x-0.5",
-          tone === "navy" ? "bg-[#333167] group-hover:bg-[#282652]" : "bg-[#d01224] group-hover:bg-[#b50e1e]",
+          "grid size-11 shrink-0 place-items-center rounded-full transition group-hover:translate-x-0.5",
+          tone === "navy" ? "bg-brand-navy text-white group-hover:bg-brand-midnight" : "bg-brand-accent text-brand-midnight group-hover:bg-brand-accent/85",
         )}
       >
         <svg viewBox="0 0 20 20" className="size-5" fill="none">
@@ -120,7 +122,7 @@ export function EntryDoor({
 }
 
 export const entryFieldClass =
-  "mt-1.5 min-h-12 w-full rounded-xl border border-[#d7d5e4] bg-[#f7f6fb] px-3.5 text-base text-[#1c1a33] outline-none transition placeholder:text-[#8a87a3] focus:border-[#333167] focus:bg-white focus:ring-4 focus:ring-[#333167]/15";
+  "mt-1.5 min-h-12 w-full rounded-xl border border-[#d5dce5] bg-brand-soft px-3.5 text-base text-brand-midnight outline-none transition placeholder:text-[#667890] focus:border-brand-navy focus:bg-white focus:ring-4 focus:ring-brand-navy/15";
 
 export const entryButtonClass =
-  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#333167] px-4 text-base font-semibold text-white transition hover:bg-[#282652] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#333167] disabled:opacity-60 [&>svg]:size-5 [&>svg]:shrink-0";
+  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 text-base font-semibold text-white transition hover:bg-brand-midnight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy disabled:opacity-60 [&>svg]:size-5 [&>svg]:shrink-0";

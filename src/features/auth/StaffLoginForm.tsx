@@ -53,10 +53,10 @@ export function StaffLoginForm({ passwordChanged = false }: { passwordChanged?: 
       }
     >
       <form onSubmit={onSubmit} className="mt-7">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-[#241f4a]">Staff login</h1>
-        <p className="mt-1 text-sm text-[#3c3960]/75">Log in with your username and password.</p>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-brand-midnight">Staff login</h1>
+        <p className="mt-1 text-sm text-brand-midnight/75">Log in with your username and password.</p>
 
-        <label className="mt-6 block text-sm font-medium text-[#241f4a]">
+        <label className="mt-6 block text-sm font-medium text-brand-midnight">
           Username
           <input
             type="text"
@@ -68,7 +68,7 @@ export function StaffLoginForm({ passwordChanged = false }: { passwordChanged?: 
           />
         </label>
 
-        <label className="mt-4 block text-sm font-medium text-[#241f4a]">
+        <label className="mt-4 block text-sm font-medium text-brand-midnight">
           Password
           <input
             type="password"

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -67,18 +68,6 @@ function isActive(pathname: string, href: string) {
 }
 
 /** Optik form baloncukları — admin marka işareti (bir şık işaretli). */
-function BubbleMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
-      <rect width="28" height="28" rx="7" fill="var(--color-primary-600)" />
-      <circle cx="8.5" cy="10" r="2.6" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.4" />
-      <circle cx="14" cy="10" r="2.6" fill="var(--color-secondary-300)" />
-      <circle cx="19.5" cy="10" r="2.6" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.4" />
-      <path d="M6 17.5h16M6 21h10" stroke="#fff" strokeOpacity=".7" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function initials(displayName?: string | null, email?: string | null, username?: string | null) {
   const source = displayName?.trim() || email || username || "A";
   const parts = source.split(/[\s@.]+/).filter(Boolean);
@@ -166,7 +155,7 @@ export function PanelChrome({
       >
         <div className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-(--sidebar-line) px-5">
           <Link href={homeHref} className="flex min-w-0 items-center gap-3" onClick={close}>
-            <BubbleMark className="size-8 shrink-0" />
+            <Image src="/brand/ilc-icon.svg" alt="" width={36} height={36} className="size-9 shrink-0" />
             <span className="min-w-0 leading-tight">
               <span className="block truncate font-display text-[17px] font-semibold text-white">ILC Center</span>
               <span className="block text-[11px] font-medium text-(--sidebar-fg-muted)">{title} · Sınav platformu</span>

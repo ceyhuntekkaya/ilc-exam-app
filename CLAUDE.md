@@ -48,6 +48,11 @@ adımı yok, elle senkron).
 ## Lint taban çizgisi
 `npm run lint` → 45 problem (29 hata, 16 uyarı). Her oturum sonunda bu sayı artmamalı.
 
+## Kurumsal kimlik (ZORUNLU)
+Yeni ekran, PDF, e-posta ya da görselden önce `../docs/kurumsal/KURUMSAL.md` okunur. Özet: ürün **ILC Center**; Deep Navy `#14365C`,
+Accent `#E29500`, Midnight `#0E243D`, Soft Grey `#F4F6F9`; Tailwind `brand-navy/accent/midnight/soft`, logolar `public/brand/`.
+GENIXO ürün sahibidir, yalnız küçük imzada geçer. Müşteri adı/logosu (APEX, İngiliz Kültür vb.) koda yazılmaz.
+
 ## Bitti tanımı
 `npm run lint` temiz · `npx tsc --noEmit` temiz · ilgili test geçiyor · `src/api/generated` elle değiştirilmemiş.
 

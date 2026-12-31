@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ILC Center Exams",
-  description: "İngiliz Kültür Koleji exam center",
+  description: "ILC exam center",
   applicationName: "ILC Center Exams",
   // F3-01: manifest.json + ikonlar public/'ta, Next bunu <link rel="manifest"> olarak yazar.
   manifest: "/manifest.json",
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b1d3a",
+  themeColor: "#14365C",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
