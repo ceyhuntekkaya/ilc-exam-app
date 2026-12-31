@@ -21,23 +21,35 @@ import { GradingPrerequisites, prerequisiteQueryKey } from "@/src/features/assig
 import { GradingSystemPrompt } from "@/src/features/assignments/GradingSystemPrompt";
 import { AnswerReviewCard, type CardDraft } from "@/src/features/grading/AnswerReviewCard";
 import {
-  LANE_COPY,
   laneOf,
   mediaIdsOf,
   modeOf,
   formatGradeScore,
   percentFromAward,
   whole,
-  type Lane,
   type MediaTranscript,
   type ReviewCardItem,
 } from "@/src/features/grading/answerCardModel";
 import { isUnreviewedAi, runProgressText, runSummaryText } from "@/src/features/grading/aiGradingModel";
+import {
+  choicesOf,
+  criteriaComplete,
+  hasRubric,
+  initialCriteria,
+  missingCount,
+  sameCriteria,
+  scoreFromCriteria,
+  type CriteriaDraft,
+} from "@/src/features/grading/rubricCriteria";
+import { SORT_OPTIONS, groupAnswers, sortAnswers } from "@/src/features/grading/gradingListModel";
+import { GradingQuestionPreview } from "@/src/features/grading/GradingQuestionPreview";
+import { useGradingViewPrefs } from "@/src/features/grading/useGradingViewPrefs";
 import { AI_RUN_POLL_MS, useAiRuns } from "@/src/features/grading/useAiRuns";
 import { useOpsHref } from "@/src/features/panel/PanelContext";
 import { cn } from "@/src/lib/utils/cn";
 import {
   Button,
+  Checkbox,
   ConfirmDialog,
   EmptyState,
   ErrorState,
@@ -47,6 +59,7 @@ import {
   errorMessage,
   notify,
 } from "@/src/ui";
+import { HoverPreview } from "@/src/ui/composites/HoverPreview";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -61,6 +74,14 @@ type AutoCompleteResult = {
   completed: number;
   awaitingManual: number;
   inGrace: number;
+};
+
+type AutoRescoreResult = {
+  rescored: number;
+  changed: number;
+  published: number;
+  inGrace: number;
+  erased: number;
 };
 
 type PublishResult = {
@@ -186,7 +207,7 @@ function ModeTabs({
 }: {
   value: Mode;
   onChange: (value: Mode) => void;
-  items: { id: Mode; label: string; count?: number }[];
+  items: { id: Mode; label: string; count?: number | string }[];
 }) {
   return (
     <div role="tablist" aria-label="Değerlendirme yolu" className="flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1 ring-1 ring-border ring-inset">
@@ -225,6 +246,7 @@ function ModeTabs({
 /**
  * Teslim edilmiş denemelerin değerlendirmesi.
  * Çoktan seçmeli ve diğer objektif sorular "Otomatik Değerlendirmeleri Tamamla" ile puanlanır.
+ * Cevap anahtarı düzeltilirse "Otomatik Soruları Yeniden Değerlendir" bu puanları baştan hesaplar.
  * Açık uçlu cevaplar burada puanlanır; son elle puandan sonra toplam hesaplanır.
  * Değerlendirmesi bitmeyen deneme yayınlanmaz. Yayınlanan puan kilitlenir.
  */
@@ -327,6 +349,7 @@ export function GradingSection({
   const [percent, setPercent] = useState<Record<string, string>>({});
   const [rationale, setRationale] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
+  const [criteria, setCriteria] = useState<Record<string, CriteriaDraft>>({});
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [saveProgress, setSaveProgress] = useState<{ index: number; total: number } | null>(null);
@@ -337,14 +360,18 @@ export function GradingSection({
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<string | null>("pending");
   const [mode, setMode] = useState<Mode>("ai");
+  const [view, updateView] = useGradingViewPrefs();
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [transcriptOverrides, setTranscriptOverrides] = useState<Record<string, MediaTranscript>>({});
   const [activeMediaId, setActiveMediaId] = useState<string | null>(null);
+  const [confirmRetranscribe, setConfirmRetranscribe] = useState<{ applicationId: string; mediaId: string } | null>(null);
   const [transcriptProgress, setTranscriptProgress] = useState<{ index: number; total: number } | null>(null);
   const review = useReview();
   const [autoPending, setAutoPending] = useState(false);
+  const [rescorePending, setRescorePending] = useState(false);
+  const [confirmRescore, setConfirmRescore] = useState(false);
   const [publishPending, setPublishPending] = useState(false);
-  const openedExam = useRef("");
+  const [openedExam, setOpenedExam] = useState("");
   const scopeBody = useMemo(() => {
     const body: { assignmentIds: string[]; gradeId?: string; branchId?: string } = { assignmentIds: queueIds };
     if (board && scope.gradeValue) body.gradeId = scope.gradeValue;
@@ -358,10 +385,16 @@ export function GradingSection({
     queryKey: prerequisiteQueryKey(companyId, examVersionId),
     enabled: Boolean(examVersionId),
     queryFn: () =>
-      customInstance<{ data: { missingCount: number } }>(
+      customInstance<{ data: { missingCount: number; items?: { mediaId: string }[] } }>(
         `/companies/${companyId}/exam-versions/${examVersionId}/grading-prerequisites`,
       ),
   });
+  // Sekme sayacı "hazır/toplam": yalnız eksik sayısı yazılınca hepsi bitince "0" boş sekme gibi okunuyordu.
+  const prerequisiteTotal = new Set(prerequisites.data?.data.items?.map((item) => item.mediaId)).size;
+  const prerequisiteCount =
+    prerequisites.isSuccess && prerequisiteTotal > 0
+      ? `${prerequisiteTotal - (prerequisites.data?.data.missingCount ?? 0)}/${prerequisiteTotal}`
+      : undefined;
   const aiPrompts = useQuery({
     queryKey: aiPromptQueryKey(companyId, examVersionId),
     enabled: Boolean(examVersionId),
@@ -372,12 +405,11 @@ export function GradingSection({
   });
   const promptItems = aiPrompts.data?.data.items ?? [];
 
-  useEffect(() => {
-    if (!examVersionId || !prerequisites.isSuccess) return;
-    if (openedExam.current === examVersionId) return;
-    openedExam.current = examVersionId;
+  // Sınav ilk açıldığında eksik ön koşul varsa o sekme gösterilir (render sırasında, sınav başına bir kez).
+  if (examVersionId && prerequisites.isSuccess && openedExam !== examVersionId) {
+    setOpenedExam(examVersionId);
     if ((prerequisites.data?.data.missingCount ?? 0) > 0) setMode("prerequisites");
-  }, [examVersionId, prerequisites.isSuccess, prerequisites.data]);
+  }
   const contextMismatch = Boolean(
     current &&
       ((scope.campusId && current.instituteId && current.instituteId !== scope.campusId) ||
@@ -448,13 +480,24 @@ export function GradingSection({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scoped, aiPrompts.data]);
-  const leftLane: Lane = mode === "ai" ? "audio" : "video";
-  const rightLane: Lane = mode === "ai" ? "text" : "image";
-  const leftItems = visible.filter((item) => laneOf(item.interactionType) === leftLane);
-  const rightItems = visible.filter((item) => laneOf(item.interactionType) === rightLane);
-  const previewKey = mode === "ai" ? visible.map((item) => item.answerId).join(",") : "";
+  // AI metni listesi sınavdaki soru sırasıyla gelir.
+  const questionRank = (questionVersionId: string | null | undefined) => {
+    const position = promptItems.findIndex((p) => p.questionVersionId === questionVersionId);
+    return position < 0 ? Number.MAX_SAFE_INTEGER : position;
+  };
+  function questionLabel(item: Item) {
+    const row = promptItems.find((p) => p.questionVersionId === item.questionVersionId);
+    if (!row) return "Soru";
+    return [row.subSectionTitle || row.sectionTitle || `${row.questionOrder}. soru`, row.questionCode]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  const sorted = sortAnswers(visible, view.sort, questionRank);
+  const groups = groupAnswers(sorted, view.sort, questionLabel);
+  const audioItems = sorted.filter((item) => laneOf(item.interactionType) === "audio");
+  const previewKey = mode === "ai" && view.showControl ? visible.map((item) => item.answerId).sort().join(",") : "";
   const transcriptStamp = Object.values(transcriptOverrides)
-    .map((row) => `${row.mediaId}:${row.status ?? ""}`)
+    .map((row) => `${row.mediaId}:${row.status ?? ""}:${row.transcript ?? ""}`)
     .sort()
     .join(",");
   const requestPreview = useQuery({
@@ -491,11 +534,69 @@ export function GradingSection({
     savingId != null ||
     saveProgress != null ||
     autoPending ||
+    rescorePending ||
     publishPending;
 
+  /** Tek kaydı metne çevirir; kayıtlı metin varsa üzerine yazar. STT adresi yoksa false döner. */
+  async function transcribeMedia(applicationId: string, mediaId: string) {
+    setActiveMediaId(mediaId);
+    try {
+      const result = await customInstance<{ data: MediaTranscript }>(
+        `/companies/${companyId}/applications/${applicationId}/media/${mediaId}/transcript`,
+        { method: "POST" },
+      );
+      if (result.data?.mediaId) {
+        setTranscriptOverrides((current) => ({ ...current, [result.data.mediaId]: result.data }));
+      }
+    } catch (err) {
+      const message = errorMessage(err, "Metne çevrilemedi");
+      setTranscriptOverrides((current) => {
+        const previous = current[mediaId] ?? serverTranscripts[mediaId];
+        // Elle düzeltilmiş metin sunucuda hazır kalır; ekranda da kaybolmaz.
+        const next = previous?.edited
+          ? { ...previous, error: message }
+          : { ...previous, mediaId, status: "FAILED", error: message };
+        return { ...current, [mediaId]: next };
+      });
+      if (message.includes("STT adresi")) {
+        notify.error(message);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async function saveTranscript(applicationId: string, mediaId: string, text: string) {
+    try {
+      const result = await customInstance<{ data: MediaTranscript }>(
+        `/companies/${companyId}/applications/${applicationId}/media/${mediaId}/transcript`,
+        { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) },
+      );
+      setTranscriptOverrides((current) => ({ ...current, [mediaId]: result.data }));
+      notify.success("Metin kaydedildi. Puan kendiliğinden değişmez; gerekirse AI ile Değerlendir'e basın.");
+      return true;
+    } catch (err) {
+      notify.error(errorMessage(err, "Metin kaydedilemedi"));
+      return false;
+    }
+  }
+
+  async function identifyOne(applicationId: string, mediaId: string) {
+    if (activeMediaId || runLock.current) return;
+    runLock.current = true;
+    try {
+      await transcribeMedia(applicationId, mediaId);
+    } finally {
+      runLock.current = false;
+      setActiveMediaId(null);
+    }
+  }
+
   async function identifyAudio() {
-    const jobs = leftItems.flatMap((item) =>
-      mediaIdsOf(item).map((mediaId) => ({ applicationId: item.applicationId, mediaId })),
+    const jobs = audioItems.flatMap((item) =>
+      mediaIdsOf(item)
+        .filter((mediaId) => !transcripts[mediaId]?.edited)
+        .map((mediaId) => ({ applicationId: item.applicationId, mediaId })),
     );
     if (jobs.length === 0 || activeMediaId || runLock.current) return;
     runLock.current = true;
@@ -504,26 +605,7 @@ export function GradingSection({
       for (let index = 0; index < jobs.length; index += 1) {
         const job = jobs[index];
         setTranscriptProgress({ index: index + 1, total: jobs.length });
-        setActiveMediaId(job.mediaId);
-        try {
-          const result = await customInstance<{ data: MediaTranscript }>(
-            `/companies/${companyId}/applications/${job.applicationId}/media/${job.mediaId}/transcript`,
-            { method: "POST" },
-          );
-          if (result.data?.mediaId) {
-            setTranscriptOverrides((current) => ({ ...current, [result.data.mediaId]: result.data }));
-          }
-        } catch (err) {
-          const message = errorMessage(err, "Metne çevrilemedi");
-          setTranscriptOverrides((current) => ({
-            ...current,
-            [job.mediaId]: { mediaId: job.mediaId, status: "FAILED", error: message },
-          }));
-          if (message.includes("STT adresi")) {
-            notify.error(message);
-            break;
-          }
-        }
+        if (!(await transcribeMedia(job.applicationId, job.mediaId))) break;
       }
     } finally {
       runLock.current = false;
@@ -533,6 +615,7 @@ export function GradingSection({
   }
 
   async function save(item: Item, silent = false) {
+    if (hasRubric(item.rubricPanel)) return saveCriteria(item, item.rubricPanel, silent);
     const raw = scoreValue(item);
     if (raw.trim() === "") {
       if (!silent) notify.error("Önce puan girin");
@@ -567,7 +650,45 @@ export function GradingSection({
       setSaved((currentSaved) => ({ ...currentSaved, [item.answerId]: true }));
       if (!silent) {
         notify.success("Değerlendirme kaydedildi");
-        void Promise.all([query.refetch(), summaryQ.refetch()]);
+        void summaryQ.refetch();
+        await refreshAndDropDrafts([item.answerId]);
+      }
+      return true;
+    } catch (err) {
+      if (!silent) notify.error(errorMessage(err, "Kaydedilemedi"));
+      return false;
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  /**
+   * Rubrikli soru: puan ölçütlerden çıkar. Sunucu işaretlerden puanı yeniden hesaplar ve yalnız kendi hesabını yazar
+   * (gönderilen `finalScore` yok sayılır); ölçütler İNSAN kararı olarak kaydedilir ve veli karnesi bunları gösterir.
+   */
+  async function saveCriteria(item: Item, panel: NonNullable<Item["rubricPanel"]>, silent: boolean) {
+    const marks = criteriaValue(item) ?? {};
+    if (!criteriaComplete(panel, marks)) {
+      if (!silent) notify.error(`Her ölçütü işaretleyin (${missingCount(panel, marks)} eksik)`);
+      return false;
+    }
+    const computed = scoreFromCriteria(panel, marks, item.examPoints);
+    setSavingId(item.answerId);
+    try {
+      await review.mutateAsync({
+        id: item.answerId,
+        data: {
+          finalScore: Number(computed.score),
+          criteria: choicesOf(panel, marks),
+          feedback: feedbackValue(item),
+          rationale: rationaleValue(item),
+        },
+      });
+      setSaved((currentSaved) => ({ ...currentSaved, [item.answerId]: true }));
+      if (!silent) {
+        notify.success("Değerlendirme kaydedildi");
+        void summaryQ.refetch();
+        await refreshAndDropDrafts([item.answerId]);
       }
       return true;
     } catch (err) {
@@ -589,6 +710,8 @@ export function GradingSection({
     }
     if (queueingId || queueingAll) return;
     setQueueingId(item.answerId);
+    // Dokunulmamış alanların eski taslağı yeni AI sonucunu örtmesin.
+    if (!isDirty(item)) dropDrafts([item.answerId]);
     try {
       const result = await requestSingle(companyId, item.answerId);
       track(result.data?.runId ? [result.data.runId] : []);
@@ -659,28 +782,29 @@ export function GradingSection({
   }
 
   async function saveAll() {
-    const items = [...leftItems, ...rightItems].filter((item) => complete(item) && !item.published);
+    const items = sorted.filter((item) => complete(item) && !item.published);
     if (items.length === 0) {
       notify.error("Puan, gerekçe ve geri bildirim dolu cevap yok");
       return;
     }
     if (actionBusy || runLock.current) return;
     runLock.current = true;
-    let savedCount = 0;
+    const savedIds: string[] = [];
     setSaveProgress({ index: 0, total: items.length });
     try {
       for (let index = 0; index < items.length; index += 1) {
         setSaveProgress({ index: index + 1, total: items.length });
-        if (await save(items[index], true)) savedCount += 1;
+        if (await save(items[index], true)) savedIds.push(items[index].answerId);
       }
     } finally {
       runLock.current = false;
       setSaveProgress(null);
       setSavingId(null);
     }
-    if (savedCount > 0) {
-      notify.success(`${savedCount} değerlendirme kaydedildi`);
+    if (savedIds.length > 0) {
+      notify.success(`${savedIds.length} değerlendirme kaydedildi`);
       void summaryQ.refetch();
+      await refreshAndDropDrafts(savedIds);
     } else notify.error("Kaydedilemedi");
   }
 
@@ -707,6 +831,35 @@ export function GradingSection({
       notify.error(errorMessage(err, "Otomatik değerlendirme tamamlanamadı"));
     } finally {
       setAutoPending(false);
+    }
+  }
+
+  /** Objektif puanları güncel cevap anahtarıyla baştan hesaplar; elle ve AI puanları sunucuda korunur. */
+  async function rescoreAutomatic() {
+    if (queueIds.length === 0 || actionBusy || contextMismatch) return;
+    setRescorePending(true);
+    try {
+      const result = await customInstance<{ data: AutoRescoreResult }>(`/companies/${companyId}/grading/auto-rescore`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(scopeBody),
+      });
+      const data = result.data;
+      const parts = [
+        `${data?.rescored ?? 0} deneme yeniden değerlendirildi`,
+        (data?.changed ?? 0) > 0 ? `${data?.changed} cevabın puanı değişti` : "Puanı değişen cevap yok",
+      ];
+      if ((data?.published ?? 0) > 0) parts.push(`${data?.published} deneme yayınlandığı için atlandı`);
+      if ((data?.inGrace ?? 0) > 0) parts.push(`${data?.inGrace} deneme süre penceresi açık olduğu için atlandı`);
+      if ((data?.erased ?? 0) > 0) parts.push(`${data?.erased} deneme yanıt içeriği silindiği için atlandı`);
+      notify.success(parts.join(". "));
+      setConfirmRescore(false);
+      // Elle yazılıp kaydedilmemiş taslaklar kalır; puanlar sunucudan yeniden okunur.
+      await Promise.all([query.refetch(), summaryQ.refetch()]);
+    } catch (err) {
+      notify.error(errorMessage(err, "Yeniden değerlendirilemedi"));
+    } finally {
+      setRescorePending(false);
     }
   }
 
@@ -739,29 +892,81 @@ export function GradingSection({
     }
   }
 
-  function scoreValue(item: Item) {
-    if (Object.prototype.hasOwnProperty.call(score, item.answerId)) return score[item.answerId];
-    return item.finalScore != null ? formatGradeScore(item.finalScore) : "";
-  }
-
-  function percentValue(item: Item) {
-    if (Object.prototype.hasOwnProperty.call(percent, item.answerId)) return percent[item.answerId];
-    if (item.percent != null) return whole(item.percent);
-    if (item.finalScore != null && item.examPoints != null && item.examPoints > 0) {
-      return percentFromAward(item.finalScore, item.examPoints);
+  /** Alanların sunucudaki değeri; elle yazılan taslak yoksa ekranda bu görünür. */
+  function serverDraft(item: Item): CardDraft {
+    let percentText = "";
+    if (item.percent != null) percentText = whole(item.percent);
+    else if (item.finalScore != null && item.examPoints != null && item.examPoints > 0) {
+      percentText = percentFromAward(item.finalScore, item.examPoints);
     }
-    return "";
+    return {
+      score: item.finalScore != null ? formatGradeScore(item.finalScore) : "",
+      percent: percentText,
+      rationale: item.rationale ?? "",
+      feedback: item.feedback ?? "",
+      criteria: hasRubric(item.rubricPanel) ? initialCriteria(item.rubricPanel) : undefined,
+    };
   }
 
-  function feedbackValue(item: Item) {
-    return Object.prototype.hasOwnProperty.call(feedback, item.answerId) ? feedback[item.answerId] : (item.feedback ?? "");
+  function draftValue(map: Record<string, string>, item: Item, field: "percent" | "score" | "rationale" | "feedback") {
+    return Object.prototype.hasOwnProperty.call(map, item.answerId) ? map[item.answerId] : serverDraft(item)[field];
   }
 
-  function rationaleValue(item: Item) {
-    return Object.prototype.hasOwnProperty.call(rationale, item.answerId) ? rationale[item.answerId] : (item.rationale ?? "");
+  /** Rubrikli soruda ölçüt işaretleri (elle değiştirilmediyse sunucudaki); rubriksiz soruda undefined. */
+  function criteriaValue(item: Item): CriteriaDraft | undefined {
+    if (!hasRubric(item.rubricPanel)) return undefined;
+    return Object.prototype.hasOwnProperty.call(criteria, item.answerId)
+      ? criteria[item.answerId]
+      : initialCriteria(item.rubricPanel);
+  }
+
+  const scoreValue = (item: Item) => draftValue(score, item, "score");
+  const percentValue = (item: Item) => draftValue(percent, item, "percent");
+  const feedbackValue = (item: Item) => draftValue(feedback, item, "feedback");
+  const rationaleValue = (item: Item) => draftValue(rationale, item, "rationale");
+
+  function isDirty(item: Item) {
+    const server = serverDraft(item);
+    return (
+      scoreValue(item) !== server.score ||
+      percentValue(item) !== server.percent ||
+      feedbackValue(item) !== server.feedback ||
+      rationaleValue(item) !== server.rationale ||
+      !sameCriteria(criteriaValue(item) ?? {}, server.criteria ?? {})
+    );
+  }
+
+  function dropDrafts(answerIds: string[]) {
+    const drop = (current: Record<string, string>) => {
+      const next = { ...current };
+      for (const id of answerIds) delete next[id];
+      return next;
+    };
+    setScore(drop);
+    setPercent(drop);
+    setFeedback(drop);
+    setRationale(drop);
+    setCriteria((current) => {
+      const next = { ...current };
+      for (const id of answerIds) delete next[id];
+      return next;
+    });
+  }
+
+  /** Kayıttan sonra sunucudaki hali gösterilir. Liste okunamazsa yazılan değerler ekranda kalır. */
+  async function refreshAndDropDrafts(answerIds: string[]) {
+    const result = await query.refetch();
+    if (!result.isError) dropDrafts(answerIds);
   }
 
   function complete(item: Item) {
+    // Rubrikli soru: ölçütler eksiksiz işaretlenmeli. Kayıtlı puanı ölçütlerle desteklenmeyen cevapta ölçütler boş
+    // başlar (AI önerisi kendiliğinden dolmaz), böylece toplu kayıt öğretmenin eski puanını sessizce değiştirmez.
+    if (hasRubric(item.rubricPanel)) {
+      const marks = criteriaValue(item) ?? {};
+      if (!criteriaComplete(item.rubricPanel, marks)) return false;
+      return rationaleValue(item).trim() !== "" && feedbackValue(item).trim() !== "";
+    }
     const raw = scoreValue(item).trim();
     if (raw === "" || Number.isNaN(Number(raw))) return false;
     return rationaleValue(item).trim() !== "" && feedbackValue(item).trim() !== "";
@@ -775,6 +980,7 @@ export function GradingSection({
       score: scoreValue(item),
       rationale: rationaleValue(item),
       feedback: feedbackValue(item),
+      criteria: criteriaValue(item),
     };
     return (
       <AnswerReviewCard
@@ -784,6 +990,11 @@ export function GradingSection({
         companyId={companyId}
         transcripts={transcripts}
         activeMediaId={activeMediaId}
+        onTranscribe={(mediaId) => {
+          if (transcripts[mediaId]?.edited) setConfirmRetranscribe({ applicationId: item.applicationId, mediaId });
+          else void identifyOne(item.applicationId, mediaId);
+        }}
+        onSaveTranscript={(mediaId, text) => saveTranscript(item.applicationId, mediaId, text)}
         draft={draft}
         done={isScored(item)}
         busy={actionBusy}
@@ -792,9 +1003,30 @@ export function GradingSection({
           if (patch.score !== undefined) setScore((current) => ({ ...current, [item.answerId]: patch.score as string }));
           if (patch.rationale !== undefined) setRationale((current) => ({ ...current, [item.answerId]: patch.rationale as string }));
           if (patch.feedback !== undefined) setFeedback((current) => ({ ...current, [item.answerId]: patch.feedback as string }));
+          if (patch.criteria !== undefined) setCriteria((current) => ({ ...current, [item.answerId]: patch.criteria as CriteriaDraft }));
         }}
         saving={savingId === item.answerId}
         onSave={() => void save(item)}
+        dirty={isDirty(item)}
+        onReset={() => dropDrafts([item.answerId])}
+        showRationale={mode !== "ai" || view.showRationale}
+        questionLabel={view.sort === "question" ? undefined : questionLabel(item)}
+        questionPreview={
+          item.questionVersionId && examVersionId ? (
+            <HoverPreview
+              label="Soru"
+              buttonText="Soru"
+              align="end"
+              preview={
+                <GradingQuestionPreview
+                  companyId={companyId}
+                  examVersionId={examVersionId}
+                  questionVersionId={item.questionVersionId}
+                />
+              }
+            />
+          ) : null
+        }
         approving={approvingId === item.answerId}
         onApprove={() => void approve(item)}
         evaluating={queueingId === item.answerId}
@@ -808,7 +1040,7 @@ export function GradingSection({
           ) : null
         }
         extra={
-          lane === "audio" || lane === "text" ? (
+          view.showControl && (lane === "audio" || lane === "text") ? (
             <AiRequestDump
               preview={previewByAnswer.get(item.answerId)}
               loading={requestPreview.isLoading || requestPreview.isFetching}
@@ -821,27 +1053,95 @@ export function GradingSection({
     );
   }
 
-  function renderColumn(lane: Lane, items: Item[]) {
-    const copy = LANE_COPY[lane];
+  function renderViewControls() {
     return (
-      <section className="grid min-w-0 content-start gap-3">
-        <header className="min-w-0">
-          <h3 className="text-sm font-semibold text-fg">
-            {copy.title}
-            <span className="numeric ml-2 font-medium text-fg-subtle">{query.isSuccess ? items.length : ""}</span>
-          </h3>
-          <p className="mt-0.5 text-xs text-fg-muted">{copy.hint}</p>
-        </header>
-        {query.isLoading ? (
-          <Skeleton className="h-48 rounded-xl" />
-        ) : items.length === 0 ? (
-          <EmptyState compact tone="neutral" title={copy.empty} description={filter === "pending" ? "Bu sütunda bekleyen cevap yok." : "Bu sütunda puanlanmış cevap yok."} />
-        ) : (
-          items.map((item, index) => renderCard(item, index))
-        )}
-      </section>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-testid="grading-view-controls">
+        <div className="flex flex-wrap items-center gap-2">
+          <span id="grading-sort-label" className="text-xs font-medium text-fg-muted">
+            Sıralama
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="grading-sort-label"
+            className="flex flex-wrap gap-1 rounded-xl bg-neutral-100 p-1 ring-1 ring-border ring-inset"
+          >
+            {SORT_OPTIONS.map((option) => {
+              const selected = view.sort === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={cn(
+                    "min-h-11 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap",
+                    selected ? "bg-surface text-fg shadow-sm ring-1 ring-border" : "text-fg-muted hover:text-fg",
+                  )}
+                  onClick={() => updateView({ sort: option.value })}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {mode === "ai" ? (
+          <div className="flex flex-wrap items-center gap-x-5">
+            <Checkbox
+              label="Gerekçe göster"
+              className="min-h-11 items-center justify-start"
+              checked={view.showRationale}
+              onChange={(e) => updateView({ showRationale: e.target.checked })}
+            />
+            <Checkbox
+              label="Kontrol göster"
+              className="min-h-11 items-center justify-start"
+              checked={view.showControl}
+              onChange={(e) => updateView({ showControl: e.target.checked })}
+            />
+          </div>
+        ) : null}
+      </div>
     );
   }
+
+  function renderList() {
+    if (query.isLoading) return <Skeleton className="h-48 rounded-xl" />;
+    if (groups.length === 0) {
+      return (
+        <EmptyState
+          compact
+          tone="neutral"
+          title={mode === "ai" ? "Yazılı ya da sesli cevap yok" : "Video ya da görsel cevap yok"}
+          description={filter === "pending" ? "Bekleyen cevap yok." : "Puanlanmış cevap yok."}
+        />
+      );
+    }
+    let position = 0;
+    return (
+      <div className="grid min-w-0 gap-5">
+        {groups.map((group) => (
+          <section key={group.key} className="grid min-w-0 content-start gap-3" aria-label={group.title ?? "Cevaplar"}>
+            {group.title ? (
+              <h3 className="text-sm font-semibold text-fg">
+                {group.title}
+                <span className="numeric ml-2 font-medium text-fg-subtle">{group.items.length}</span>
+              </h3>
+            ) : null}
+            {group.items.map((item) => renderCard(item, position++))}
+          </section>
+        ))}
+      </div>
+    );
+  }
+
+  // Otomatik puanlama bittiyse ve henüz yayınlanmamış puanlanmış deneme varsa baştan değerlendirme açılır.
+  const canRescore =
+    queueIds.length > 0 &&
+    !contextMismatch &&
+    summary != null &&
+    summary.awaitingAuto === 0 &&
+    (summary.awaitingManual ?? 0) + (summary.ready ?? 0) > 0;
 
   const header = (
     <PageHeader
@@ -860,6 +1160,18 @@ export function GradingSection({
           >
             Otomatik Değerlendirmeleri Tamamla
           </Button>
+          {canRescore ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11"
+              loading={rescorePending}
+              disabled={actionBusy}
+              onClick={() => setConfirmRescore(true)}
+            >
+              Otomatik Soruları Yeniden Değerlendir
+            </Button>
+          ) : null}
           <Button
             type="button"
             className="min-h-11"
@@ -986,7 +1298,7 @@ export function GradingSection({
                 {
                   id: "prerequisites",
                   label: "Ön Koşullar",
-                  count: prerequisites.isSuccess ? prerequisites.data?.data.missingCount : undefined,
+                  count: prerequisiteCount,
                 },
                 {
                   id: "prompt",
@@ -1008,6 +1320,7 @@ export function GradingSection({
               <EmptyState tone="neutral" title={answerWaiting.title} description={answerWaiting.description} />
             ) : (
               <>
+                {renderViewControls()}
                 {mode === "ai" && missingPromptQuestions.length > 0 ? (
                   <section
                     role="alert"
@@ -1039,7 +1352,7 @@ export function GradingSection({
                       <Button
                         type="button"
                         className="min-h-11 w-full sm:w-auto"
-                        disabled={leftItems.length === 0 || actionBusy || query.isLoading}
+                        disabled={audioItems.length === 0 || actionBusy || query.isLoading}
                         onClick={() => void identifyAudio()}
                       >
                         {transcriptProgress
@@ -1051,7 +1364,7 @@ export function GradingSection({
                         variant="secondary"
                         className="min-h-11 w-full sm:w-auto"
                         loading={queueingAll}
-                        disabled={leftItems.length + rightItems.length === 0 || actionBusy || query.isLoading}
+                        disabled={sorted.length === 0 || actionBusy || query.isLoading}
                         onClick={() => void queueAll()}
                       >
                         Tümünü değerlendir
@@ -1061,7 +1374,7 @@ export function GradingSection({
                         variant="secondary"
                         className="min-h-11 w-full sm:w-auto"
                         loading={approvingAll}
-                        disabled={actionBusy || query.isLoading || ![...leftItems, ...rightItems].some((item) => item.scoreSource === "AI_ACCEPTED" && !item.published)}
+                        disabled={actionBusy || query.isLoading || !sorted.some((item) => item.scoreSource === "AI_ACCEPTED" && !item.published)}
                         onClick={() => setConfirmApproveAll(true)}
                       >
                         Tüm AI puanlarını onayla
@@ -1070,7 +1383,7 @@ export function GradingSection({
                         type="button"
                         variant="secondary"
                         className="min-h-11 w-full sm:w-auto"
-                        disabled={leftItems.length + rightItems.length === 0 || actionBusy || query.isLoading}
+                        disabled={sorted.length === 0 || actionBusy || query.isLoading}
                         onClick={() => void saveAll()}
                       >
                         {saveProgress ? `Kaydediliyor ${saveProgress.index}/${saveProgress.total}` : "Tümünü kaydet"}
@@ -1092,20 +1405,27 @@ export function GradingSection({
                     <p className="text-xs text-fg-muted" aria-live="polite">
                       {transcriptProgress
                         ? "Sesler sırayla metne çevriliyor."
-                        : "Değerlendirme sunucuda kuyruktan yürür; sayfayı kapatabilirsiniz. AI puanı Onayla ya da Değiştir ile insan puanına çevrilir. Tümünü kaydet yalnız puan, gerekçe ve geri bildirimi dolu cevapları yazar."}
+                        : "Değerlendirme sunucuda kuyruktan yürür; sayfayı kapatabilirsiniz. AI puanı Onayla ile aynen, puanı düzenleyip Kaydet ile değiştirilerek insan puanına çevrilir. Tümünü kaydet yalnız puan, gerekçe ve geri bildirimi dolu cevapları yazar."}
                     </p>
                   </div>
                 ) : null}
-                <div className="grid min-w-0 gap-4">
-                  {renderColumn(leftLane, leftItems)}
-                  {renderColumn(rightLane, rightItems)}
-                </div>
+                {renderList()}
               </>
             )}
           </div>
         </section>
       )}
 
+      <ConfirmDialog
+        open={confirmRescore}
+        title="Otomatik sorular baştan değerlendirilsin mi?"
+        tone="primary"
+        confirmLabel="Yeniden değerlendir"
+        pending={rescorePending}
+        description="Seçili kapsamdaki bütün otomatik puanlanan cevaplar güncel cevap anahtarıyla yeniden puanlanır ve toplamlar yeniden hesaplanır. Elle verilen ve AI puanları değişmez. Yayınlanmış sonuçlar değişmez."
+        onClose={() => setConfirmRescore(false)}
+        onConfirm={() => void rescoreAutomatic()}
+      />
       <ConfirmDialog
         open={confirmPublish}
         title="Sonuçlar yayınlansın mı?"
@@ -1119,6 +1439,19 @@ export function GradingSection({
         }${(summary?.awaitingAudit ?? 0) > 0 ? ` ${summary?.awaitingAudit} deneme denetim bekliyor; bunlar yayınlanmaz.` : ""}${(summary?.unreviewedAi ?? 0) > 0 ? ` ${summary?.unreviewedAi} denemede AI puanı gözden geçirilmedi.` : ""}`}
         onClose={() => setConfirmPublish(false)}
         onConfirm={() => void publishResults()}
+      />
+      <ConfirmDialog
+        open={confirmRetranscribe != null}
+        title="Elle düzeltilen metin silinsin mi?"
+        tone="primary"
+        confirmLabel="Yeniden tanımla"
+        description="Ses yeniden metne çevrilir ve elle yaptığınız düzeltmenin üzerine yazılır."
+        onClose={() => setConfirmRetranscribe(null)}
+        onConfirm={() => {
+          const target = confirmRetranscribe;
+          setConfirmRetranscribe(null);
+          if (target) void identifyOne(target.applicationId, target.mediaId);
+        }}
       />
       <ConfirmDialog
         open={confirmApproveAll}

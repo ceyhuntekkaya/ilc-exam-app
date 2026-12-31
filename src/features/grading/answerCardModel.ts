@@ -2,6 +2,7 @@
  * R-30: cevap kartının saf yardımcıları. Önceden `GradingSection.tsx` içindeydi; bireysel havuz insan kuyruğu sayfası
  * (`/admin/grading/individual`) ve R-32 (inceleme talebi) aynı kartı kullandığı için buraya taşındı.
  */
+import type { RubricPanel } from "@/src/api/generated/models";
 import { getTemplate } from "@/src/features/authoring/templates/registry";
 
 export type Lane = "audio" | "text" | "video" | "image";
@@ -15,6 +16,8 @@ export type MediaTranscript = {
   durationMs?: number | null;
   /** Kayıt sorunun konuşma süresini aştı. Kayıt kabul edildi; değerlendirici not olarak görür. */
   overLimit?: boolean | null;
+  /** Metni bir değerlendirici elle düzeltti. Toplu "Sesi Tanımla" bu kaydı atlar. */
+  edited?: boolean | null;
 };
 
 /**
@@ -48,6 +51,8 @@ export type ReviewCardItem = {
   percent?: number | null;
   scored: boolean;
   published?: boolean;
+  /** Sunucu kuralı: sertifika sınavında ve yayınlanmış sonuçta döküm elle düzeltilemez. */
+  transcriptEditable?: boolean | null;
   questionVersionId?: string | null;
   jobStatus?: string | null;
   escapeReason?: string | null;
@@ -56,29 +61,16 @@ export type ReviewCardItem = {
   auditPending?: boolean | null;
   /** Kuyruk satırında sınav adı (kurumsal ekranda atama bağlamı zaten seçili). */
   examTitle?: string | null;
+  /** Rubrikli soru: puan ölçütlerden hesaplanır (elle yüzde/puan yazılmaz). Rubriksiz soruda yok. */
+  rubricPanel?: RubricPanel | null;
 };
 
-export const LANE_COPY: Record<Lane, { title: string; hint: string; empty: string }> = {
-  audio: {
-    title: "Sesler",
-    hint: "Konuşma kaydı. Sesi Tanımla metne çevirir. AI puanı kuyruktan gelir; Onayla ya da Değiştir ile insan karar verir.",
-    empty: "Ses kaydı yok",
-  },
-  text: {
-    title: "Metinler",
-    hint: "Yazılı cevap. AI puanı kuyruktan gelir; Onayla ya da Değiştir ile insan karar verir.",
-    empty: "Metin cevap yok",
-  },
-  video: {
-    title: "Videolar",
-    hint: "Öğrencinin yüklediği video.",
-    empty: "Video yok",
-  },
-  image: {
-    title: "Görseller",
-    hint: "Öğrencinin yüklediği görsel.",
-    empty: "Görsel yok",
-  },
+/** İçeriği olmayan cevap kartında yazan metin. */
+export const LANE_COPY: Record<Lane, { empty: string }> = {
+  audio: { empty: "Ses kaydı yok" },
+  text: { empty: "Metin cevap yok" },
+  video: { empty: "Video yok" },
+  image: { empty: "Görsel yok" },
 };
 
 export function laneOf(type: string): Lane {
@@ -136,13 +128,15 @@ export function whole(value: number) {
   return String(Math.round(value));
 }
 
-/** 38 ve sınav puanı 10 → 4. */
+/** Sunucudaki `ExamScoreScale.award` ile aynı: kısmi puan en yakın 0,5 (38 ve 10 → 4; 70 ve 5 → 3,5). */
 export function awardFromPercent(percent: number, examPoints: number | null | undefined) {
   if (!Number.isFinite(percent)) return "";
   const bounded = Math.min(100, Math.max(0, Math.round(percent)));
   if (examPoints == null || !Number.isFinite(examPoints) || examPoints <= 0) return String(bounded);
-  const points = Math.round((bounded * examPoints) / 100);
-  return String(Math.min(examPoints, Math.max(0, points)));
+  if (bounded === 100) return String(examPoints);
+  if (bounded === 0) return "0";
+  const halves = Math.min(Math.round((bounded * examPoints * 2) / 100), Math.floor(examPoints * 2));
+  return String(halves / 2);
 }
 
 export function percentFromAward(award: number, examPoints: number | null | undefined) {

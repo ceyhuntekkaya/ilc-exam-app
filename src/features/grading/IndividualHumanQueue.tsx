@@ -6,6 +6,15 @@ import type { HumanQueueItem, HumanQueueReason } from "@/src/api/generated/model
 import { customInstance } from "@/src/api/mutator";
 import { AnswerReviewCard, type CardDraft } from "@/src/features/grading/AnswerReviewCard";
 import { formatGradeScore, percentFromAward, type MediaTranscript, type ReviewCardItem } from "@/src/features/grading/answerCardModel";
+import {
+  choicesOf,
+  criteriaComplete,
+  hasRubric,
+  initialCriteria,
+  missingCount,
+  sameCriteria,
+  scoreFromCriteria,
+} from "@/src/features/grading/rubricCriteria";
 import { Button, EmptyState, ErrorState, FilterTabs, Skeleton, errorMessage, notify } from "@/src/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -46,6 +55,7 @@ export function humanQueueRowToCard(row: HumanQueueItem): ReviewCardItem {
     // Kuyruk ucu yalnız insanın bakmadığı AI puanlarını listeler; HUMAN kaynaklı satır yoktur.
     reviewedBy: null,
     auditPending: row.auditPending,
+    rubricPanel: row.rubricPanel ?? null,
   };
 }
 
@@ -57,7 +67,19 @@ function draftOf(card: ReviewCardItem, edit?: Partial<CardDraft>): CardDraft {
     percent: edit?.percent ?? percent,
     rationale: edit?.rationale ?? card.rationale ?? "",
     feedback: edit?.feedback ?? card.feedback ?? "",
+    criteria: hasRubric(card.rubricPanel) ? (edit?.criteria ?? initialCriteria(card.rubricPanel)) : undefined,
   };
+}
+
+const TEXT_FIELDS = ["score", "percent", "rationale", "feedback"] as const;
+
+function isDirty(card: ReviewCardItem, edit?: Partial<CardDraft>) {
+  const server = draftOf(card);
+  const shown = draftOf(card, edit);
+  return (
+    TEXT_FIELDS.some((field) => server[field] !== shown[field]) ||
+    !sameCriteria(server.criteria ?? {}, shown.criteria ?? {})
+  );
 }
 
 /**
@@ -89,6 +111,14 @@ export function IndividualHumanQueue() {
   const pages = Math.max(1, Math.ceil(total / HUMAN_QUEUE_PAGE_SIZE));
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["individual-human-queue", companyId] });
 
+  function dropEdit(answerId: string) {
+    setEdits((cur) => {
+      const next = { ...cur };
+      delete next[answerId];
+      return next;
+    });
+  }
+
   async function approve(answerId: string) {
     if (approvingId || savingId) return;
     setApprovingId(answerId);
@@ -106,6 +136,7 @@ export function IndividualHumanQueue() {
   async function save(card: ReviewCardItem) {
     if (approvingId || savingId) return;
     const draft = draftOf(card, edits[card.answerId]);
+    if (hasRubric(card.rubricPanel)) return saveCriteria(card, card.rubricPanel, draft);
     if (draft.score.trim() === "") return void notify.error("Önce puan girin");
     const finalScore = Number(draft.score);
     if (Number.isNaN(finalScore)) return void notify.error("Puan sayı olmalı");
@@ -125,11 +156,34 @@ export function IndividualHumanQueue() {
         } as { finalScore: number },
       });
       notify.success("Değerlendirme kaydedildi");
-      setEdits((cur) => {
-        const next = { ...cur };
-        delete next[card.answerId];
-        return next;
+      dropEdit(card.answerId);
+      await refresh();
+    } catch (err) {
+      notify.error(errorMessage(err, "Kaydedilemedi"));
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  /** Rubrikli soru: puanı sunucu ölçütlerden hesaplar ve yazar; ölçütler İNSAN kararı olarak kaydedilir. */
+  async function saveCriteria(card: ReviewCardItem, panel: NonNullable<ReviewCardItem["rubricPanel"]>, draft: CardDraft) {
+    const marks = draft.criteria ?? {};
+    if (!criteriaComplete(panel, marks)) {
+      return void notify.error(`Her ölçütü işaretleyin (${missingCount(panel, marks)} eksik)`);
+    }
+    setSavingId(card.answerId);
+    try {
+      await review.mutateAsync({
+        id: card.answerId,
+        data: {
+          finalScore: Number(scoreFromCriteria(panel, marks, card.examPoints).score),
+          criteria: choicesOf(panel, marks),
+          feedback: draft.feedback,
+          rationale: draft.rationale,
+        },
       });
+      notify.success("Değerlendirme kaydedildi");
+      dropEdit(card.answerId);
       await refresh();
     } catch (err) {
       notify.error(errorMessage(err, "Kaydedilemedi"));
@@ -182,6 +236,8 @@ export function IndividualHumanQueue() {
                   busy={busy}
                   saving={savingId === card.answerId}
                   onSave={() => void save(card)}
+                  dirty={isDirty(card, edits[card.answerId])}
+                  onReset={() => dropEdit(card.answerId)}
                   approving={approvingId === card.answerId}
                   onApprove={row.scoreSource === "AI_ACCEPTED" ? () => void approve(card.answerId) : undefined}
                 />

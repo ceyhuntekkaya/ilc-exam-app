@@ -17,8 +17,8 @@ function renderConfirm(action: "approve" | "remove" | null, extra: Partial<{ ret
   renderWithProviders(
     <RubricConfirm
       action={action}
-      name="APEX A2 Writing W1"
-      code="APEX_A2_W1"
+      name="ILC A2 Writing W1"
+      code="ILC_A2_W1"
       retired={extra.retired ?? false}
       unsaved={extra.unsaved ?? false}
       pending={false}
@@ -36,7 +36,7 @@ describe("RubricConfirm", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Rubriği onayla")).toBeInTheDocument();
-    expect(dialog).toHaveTextContent("“APEX A2 Writing W1” (APEX_A2_W1)");
+    expect(dialog).toHaveTextContent("“ILC A2 Writing W1” (ILC_A2_W1)");
     expect(dialog).toHaveTextContent("değiştirilemez");
     expect(dialog).toHaveTextContent("Kaydedilmemiş madde değişiklikleri önce kaydedilir");
 

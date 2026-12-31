@@ -84,13 +84,12 @@ describe("IndividualHumanQueue (R-30)", () => {
     expect(put?.body).toMatchObject({ finalScore: 8 });
   });
 
-  it("AI puanlı satırda Değiştir alanları açar ve Kaydet PUT ile insan puanı yazar", async () => {
+  it("AI puanlı satırda puan doğrudan değiştirilir ve Kaydet PUT ile insan puanı yazar", async () => {
     renderWithProviders(<IndividualHumanQueue />);
     await screen.findByText("Aday 1");
     fireEvent.click(screen.getByRole("button", { name: /Gözden geçirilmedi/ }));
     const card = await screen.findByTestId("answer-card-a3");
-    expect(within(card).getByLabelText(/Sınav soru puanı/)).toBeDisabled();
-    fireEvent.click(within(card).getByRole("button", { name: "Değiştir" }));
+    expect(within(card).getByRole("button", { name: "Onayla" })).toBeTruthy();
     fireEvent.change(within(card).getByLabelText(/Sınav soru puanı/), { target: { value: "9" } });
     fireEvent.click(within(card).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.url.includes("/answers/a3/evaluation"))).toBe(true));

@@ -1910,7 +1910,7 @@ function numOrNull(id: string) {
   return Number(el.value);
 }
 
-function EmbeddableEditor({
+export function EmbeddableEditor({
   exam,
   onSave,
   onSecurity,
@@ -1981,6 +1981,7 @@ function EmbeddableEditor({
         </div>
         <div className="grid gap-2 sm:grid-cols-3">
           <SettingToggle label="Yanlış cevap puan düşürür" description="Uygulanmıyor. Açıksa kapatın; kapalıyken açılamaz." checked={!!scoring.negativeMarking} disabled={!scoring.negativeMarking} onChange={(e) => { if (!e.target.checked) void onSave({ scoring: { ...scoring, negativeMarking: false } }); }} />
+          <SettingToggle label="Kör değerlendirme" description="Açıkken değerlendirmede öğrenci adı, sınıf ve şube gizlenir. Kapatırsanız adlar görünür. Yalnız bundan sonra yayımlanan sürümleri etkiler." checked={scoring.blindGrading !== false} onChange={(e) => void onSave({ scoring: { ...scoring, blindGrading: e.target.checked } })} />
           <SettingToggle label="Sonuçta CEFR seviyesi göster" description="Puan bandına bağlı seviye öğrenciye gösterilir." checked={results.showCefrLevel !== false} onChange={(e) => void onSave({ results: { ...results, showCefrLevel: e.target.checked } })} />
           <SettingToggle label="Sertifika üret" description="Üretilmiyor. Açıksa kapatın; kapalıyken açılamaz." checked={!!results.certificateEnabled} disabled={!results.certificateEnabled} onChange={(e) => { if (!e.target.checked) void onSave({ results: { ...results, certificateEnabled: false } }); }} />
         </div>
